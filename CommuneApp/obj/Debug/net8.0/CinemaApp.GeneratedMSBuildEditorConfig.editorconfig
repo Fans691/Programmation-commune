@@ -1,0 +1,427 @@
+is_global = true
+build_property.TargetFramework = net8.0
+build_property.TargetPlatformMinVersion = 
+build_property.UsingMicrosoftNETSdkWeb = true
+build_property.ProjectTypeGuids = 
+build_property.InvariantGlobalization = 
+build_property.PlatformNeutralAssembly = 
+build_property.EnforceExtendedAnalyzerRules = 
+build_property._SupportedPlatformList = Linux,macOS,Windows
+build_property.RootNamespace = CinemaApp
+build_property.RootNamespace = CinemaApp
+build_property.ProjectDir = D:\ETU004043\S5\programmation\Cinema-dotnet\Cinema-dotnet\CinemaApp\
+build_property.EnableComHosting = 
+build_property.EnableGeneratedComInterfaceComImportInterop = 
+build_property.RazorLangVersion = 8.0
+build_property.SupportLocalizedComponentNames = 
+build_property.GenerateRazorMetadataSourceChecksumAttributes = 
+build_property.MSBuildProjectDirectory = D:\ETU004043\S5\programmation\Cinema-dotnet\Cinema-dotnet\CinemaApp
+build_property._RazorSourceGeneratorDebug = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcaW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/accueil.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcYWNjdWVpbC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/apresMultiple.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcYXByZXNNdWx0aXBsZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/apresTarif.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcYXByZXNUYXJpZi5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/avoir/avoirFC-arbiochem-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcYXZvaXJcYXZvaXJGQy1hcmJpb2NoZW0tZmljaGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/avoir/avoirFC-arbiochem-saisie.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcYXZvaXJcYXZvaXJGQy1hcmJpb2NoZW0tc2Fpc2llLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/avoir/inc/avoirfc-details.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcYXZvaXJcaW5jXGF2b2lyZmMtZGV0YWlscy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/avoir/inc/ecriture-detail.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcYXZvaXJcaW5jXGVjcml0dXJlLWRldGFpbC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/avoir/inc/encaissement-vise-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcYXZvaXJcaW5jXGVuY2Fpc3NlbWVudC12aXNlLWxpc3RlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/avoir/inc/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcYXZvaXJcaW5jXF9WaWV3SW1wb3J0cy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/avoir/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcYXZvaXJcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/caisse/etatcaisse/etatcaisse-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2Fpc3NlXGV0YXRjYWlzc2VcZXRhdGNhaXNzZS1saXN0ZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/caisse/etatcaisse/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2Fpc3NlXGV0YXRjYWlzc2VcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/caisse/mvt/inc/ecriture-details.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2Fpc3NlXG12dFxpbmNcZWNyaXR1cmUtZGV0YWlscy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/caisse/mvt/inc/origine-achat-details.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2Fpc3NlXG12dFxpbmNcb3JpZ2luZS1hY2hhdC1kZXRhaWxzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/caisse/mvt/inc/origine-vente-details.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2Fpc3NlXG12dFxpbmNcb3JpZ2luZS12ZW50ZS1kZXRhaWxzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/caisse/mvt/inc/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2Fpc3NlXG12dFxpbmNcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/caisse/mvt/mvtCaisse-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2Fpc3NlXG12dFxtdnRDYWlzc2UtZmljaGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/caisse/mvt/mvtCaisse-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2Fpc3NlXG12dFxtdnRDYWlzc2UtbGlzdGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/caisse/mvt/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2Fpc3NlXG12dFxfVmlld0ltcG9ydHMuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/caisse/paiement-mvtcaisse-arbiochem.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2Fpc3NlXHBhaWVtZW50LW12dGNhaXNzZS1hcmJpb2NoZW0uY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/caisse/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2Fpc3NlXF9WaWV3SW1wb3J0cy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/Chatbot/chat.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcQ2hhdGJvdFxjaGF0LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/Chatbot/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcQ2hhdGJvdFxfVmlld0ltcG9ydHMuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/choix/avoir/avoirfc-choix-multiple.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2hvaXhcYXZvaXJcYXZvaXJmYy1jaG9peC1tdWx0aXBsZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/choix/avoir/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2hvaXhcYXZvaXJcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/choix/vente/vente-choix.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2hvaXhcdmVudGVcdmVudGUtY2hvaXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/choix/vente/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2hvaXhcdmVudGVcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/choix/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2hvaXhcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/apres-cinema.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGFwcmVzLWNpbmVtYS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/caisse-cinema-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGNhaXNzZS1jaW5lbWEtZmljaGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/caisse-cinema-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGNhaXNzZS1jaW5lbWEtbGlzdGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/caisse-cinema-saisie.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGNhaXNzZS1jaW5lbWEtc2Fpc2llLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/categorie-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGNhdGVnb3JpZS1maWNoZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/categorie-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGNhdGVnb3JpZS1saXN0ZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/categorie-saisie.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGNhdGVnb3JpZS1zYWlzaWUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/cinema-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGNpbmVtYS1maWNoZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/cinema-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGNpbmVtYS1saXN0ZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/cinema-saisie.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGNpbmVtYS1zYWlzaWUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/etat-caisse.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGV0YXQtY2Fpc3NlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/facture-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGZhY3R1cmUtZmljaGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/facture-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGZhY3R1cmUtbGlzdGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/facture-paiement.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGZhY3R1cmUtcGFpZW1lbnQuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/film-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGZpbG0tZmljaGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/film-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGZpbG0tbGlzdGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/film-saisie.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGZpbG0tc2Fpc2llLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/inc/plan-salle.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGluY1xwbGFuLXNhbGxlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/inc/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGluY1xfVmlld0ltcG9ydHMuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/lieu-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGxpZXUtZmljaGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/lieu-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGxpZXUtbGlzdGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/lieu-saisie.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXGxpZXUtc2Fpc2llLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/mouvement-caisse-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXG1vdXZlbWVudC1jYWlzc2UtbGlzdGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/place-configuration.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHBsYWNlLWNvbmZpZ3VyYXRpb24uY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/place-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHBsYWNlLWZpY2hlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/place-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHBsYWNlLWxpc3RlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/place-saisie.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHBsYWNlLXNhaXNpZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/programme-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHByb2dyYW1tZS1maWNoZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/programme-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHByb2dyYW1tZS1saXN0ZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/programme-saisie.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHByb2dyYW1tZS1zYWlzaWUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/remise-cinema-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHJlbWlzZS1jaW5lbWEtZmljaGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/remise-cinema-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHJlbWlzZS1jaW5lbWEtbGlzdGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/remise-cinema-saisie.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHJlbWlzZS1jaW5lbWEtc2Fpc2llLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/reservation-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHJlc2VydmF0aW9uLWZpY2hlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/reservation-paiement.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHJlc2VydmF0aW9uLXBhaWVtZW50LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/reservation-plan.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHJlc2VydmF0aW9uLXBsYW4uY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/reservation.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHJlc2VydmF0aW9uLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/salle-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHNhbGxlLWZpY2hlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/salle-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHNhbGxlLWxpc3RlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/salle-saisie.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHNhbGxlLXNhaXNpZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/seance-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHNlYW5jZS1maWNoZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/seance-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHNlYW5jZS1saXN0ZS5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/seance-saisie.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXHNlYW5jZS1zYWlzaWUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/cinema/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcY2luZW1hXF9WaWV3SW1wb3J0cy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/deconnexion.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZGVjb25uZXhpb24uY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/elements/apercu-fichier.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcYXBlcmN1LWZpY2hpZXIuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/elements/css.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcY3NzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/elements/footer.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcZm9vdGVyLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/elements/header.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcaGVhZGVyLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/elements/js.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcanMuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/elements/menu/module.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcbWVudVxtb2R1bGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/elements/menu/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcbWVudVxfVmlld0ltcG9ydHMuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/elements/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/module.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcbW9kdWxlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/patient/liste-patient.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNccGF0aWVudFxsaXN0ZS1wYXRpZW50LmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/testLogin.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdGVzdExvZ2luLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/apres-paiement.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVcYXByZXMtcGFpZW1lbnQuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/inc/avoir-details.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVcaW5jXGF2b2lyLWRldGFpbHMuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/inc/avoirfc-details.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVcaW5jXGF2b2lyZmMtZGV0YWlscy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/inc/ecriture-detail.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVcaW5jXGVjcml0dXJlLWRldGFpbC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/inc/encaissement-vise-liste.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVcaW5jXGVuY2Fpc3NlbWVudC12aXNlLWxpc3RlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/inc/liste-prevision.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVcaW5jXGxpc3RlLXByZXZpc2lvbi5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/inc/livraison-details.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVcaW5jXGxpdnJhaXNvbi1kZXRhaWxzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/inc/mvtcaisse-details.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVcaW5jXG12dGNhaXNzZS1kZXRhaWxzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/inc/paiementFacture-details.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVcaW5jXHBhaWVtZW50RmFjdHVyZS1kZXRhaWxzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/inc/vente-details-arbiochem.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVcaW5jXHZlbnRlLWRldGFpbHMtYXJiaW9jaGVtLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/inc/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVcaW5jXF9WaWV3SW1wb3J0cy5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/paiement-facture-par-avoir.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVccGFpZW1lbnQtZmFjdHVyZS1wYXItYXZvaXIuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/planPaiement-arbiochem-saisie.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVccGxhblBhaWVtZW50LWFyYmlvY2hlbS1zYWlzaWUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/vente-arbiochem-fiche.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVcdmVudGUtYXJiaW9jaGVtLWZpY2hlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/vente/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdmVudGVcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/pages/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Cinema-dotnet/Cinema-dotnet/CinemaApp/Pages/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 

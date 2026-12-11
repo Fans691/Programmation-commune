@@ -1,0 +1,19 @@
+@* Portage de elements/footer.jsp (projet-standard) : page JSP compilee en code C#, meme logique et meme HTML *@
+@using System
+@using System.Collections.Generic
+@using System.IO
+@using System.Linq
+@using System.Reflection
+@using System.Text
+@using global::JavaCompat
+@using BeanChamp = global::bean.Champ
+@using global::CinemaApp.Web
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    HttpServletResponse response = Jsp.Response(ViewContext.HttpContext);
+    HttpSession session = request.getSession();
+    JspWriter jspOut = new JspWriter(Output);
+jspOut.write("<footer class=\"main-footer\">\n");
+jspOut.write("    <strong>Copyright &copy; 2025 www.bici.mg</a>.</strong> Tous droits r&eacute;serv&eacute;s.\n");
+jspOut.write("</footer>");
+}

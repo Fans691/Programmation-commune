@@ -1,0 +1,75 @@
+is_global = true
+build_property.TargetFramework = net8.0
+build_property.TargetPlatformMinVersion = 
+build_property.UsingMicrosoftNETSdkWeb = true
+build_property.ProjectTypeGuids = 
+build_property.InvariantGlobalization = 
+build_property.PlatformNeutralAssembly = 
+build_property.EnforceExtendedAnalyzerRules = 
+build_property._SupportedPlatformList = Linux,macOS,Windows
+build_property.RootNamespace = CinemaApp
+build_property.RootNamespace = CinemaApp
+build_property.ProjectDir = D:\ETU004043\S5\programmation\Commune\CommuneApp\
+build_property.EnableComHosting = 
+build_property.EnableGeneratedComInterfaceComImportInterop = 
+build_property.RazorLangVersion = 8.0
+build_property.SupportLocalizedComponentNames = 
+build_property.GenerateRazorMetadataSourceChecksumAttributes = 
+build_property.MSBuildProjectDirectory = D:\ETU004043\S5\programmation\Commune\CommuneApp
+build_property._RazorSourceGeneratorDebug = 
+
+[D:/ETU004043/S5/programmation/Commune/CommuneApp/Pages/index.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcaW5kZXguY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Commune/CommuneApp/Pages/pages/accueil.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcYWNjdWVpbC5jc2h0bWw=
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Commune/CommuneApp/Pages/pages/deconnexion.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZGVjb25uZXhpb24uY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Commune/CommuneApp/Pages/pages/elements/css.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcY3NzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Commune/CommuneApp/Pages/pages/elements/footer.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcZm9vdGVyLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Commune/CommuneApp/Pages/pages/elements/header.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcaGVhZGVyLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Commune/CommuneApp/Pages/pages/elements/js.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcanMuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Commune/CommuneApp/Pages/pages/elements/menu/module.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcbWVudVxtb2R1bGUuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Commune/CommuneApp/Pages/pages/elements/menu/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcbWVudVxfVmlld0ltcG9ydHMuY3NodG1s
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Commune/CommuneApp/Pages/pages/elements/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcZWxlbWVudHNcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Commune/CommuneApp/Pages/pages/module.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcbW9kdWxlLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Commune/CommuneApp/Pages/pages/testLogin.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcdGVzdExvZ2luLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Commune/CommuneApp/Pages/pages/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNccGFnZXNcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 
+
+[D:/ETU004043/S5/programmation/Commune/CommuneApp/Pages/_ViewImports.cshtml]
+build_metadata.AdditionalFiles.TargetPath = UGFnZXNcX1ZpZXdJbXBvcnRzLmNzaHRtbA==
+build_metadata.AdditionalFiles.CssScope = 

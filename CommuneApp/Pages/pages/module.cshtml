@@ -1,0 +1,178 @@
+@page "/pages/module.jsp"
+@* Portage de module.jsp (projet-standard) : page JSP compilee en code C#, meme logique et meme HTML *@
+@using System
+@using System.Collections.Generic
+@using System.IO
+@using System.Linq
+@using System.Reflection
+@using System.Text
+@using global::JavaCompat
+@using global::user
+@using global::utilitaire
+@using UserEJB = global::user.UserEJB
+@using BeanChamp = global::bean.Champ
+@using global::CinemaApp.Web
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    HttpServletResponse response = Jsp.Response(ViewContext.HttpContext);
+    HttpSession session = request.getSession();
+    JspWriter jspOut = new JspWriter(Output);
+    try
+    {
+
+        string but = "index.jsp";
+        string lien = "module.jsp";
+        string lienContenu = "index.jsp";
+        string menu = "elements/menu/";
+        string langue = "";
+        if (request.getParameter("langue") != null)
+        {
+            session.setAttribute("langue", (string)request.getParameter("langue"));
+        }
+        langue = (string)session.getAttribute("langue");
+        jspOut.write("\n");
+        jspOut.write("\n");
+        jspOut.write("\n");
+
+        string queryString = request.getQueryString();
+        string uri = request.getRequestURI();
+        string pageName = uri.substring(uri.lastIndexOf("/") + 1);
+        if (session.getAttribute("u") == null)
+        {
+            string url = request.getRequestURL().toString();
+            string baseURL = url.substring(0, url.length() - request.getRequestURI().length()) + request.getContextPath() + "/";
+            string site = baseURL + "index.jsp";
+            if (!queryString.Equals(""))
+            {
+                site += "?" + queryString;
+                session.setAttribute("pageName", pageName);
+            }
+            response.sendRedirect(site);
+            return;
+        }
+        jspOut.write("\n");
+        if (session.getAttribute("lien") != null)
+        {
+            lien = (string)session.getAttribute("lien");
+        }
+        if (request.getParameter("idmenu") != null)
+        {
+            session.setAttribute("lien", lien);
+            session.setAttribute("menu", (string)request.getParameter("idmenu"));
+        }
+        if ((request.getParameter("but") != null) && session.getAttribute("u") != null)
+        {
+            but = request.getParameter("but");
+        }
+        else
+        {
+
+            jspOut.write("\n");
+            jspOut.write("<script language=\"JavaScript\">\n");
+            jspOut.write("    alert(\"Veuillez vous connecter pour acceder a ce contenu\");\n");
+            jspOut.write("    document.location.replace(\"" + request.getContextPath() + "/index.jsp\");\n");
+            jspOut.write("</script>\n");
+        }
+        jspOut.write("\n");
+
+        UserEJB user = (UserEJB)request.getSession().getAttribute("u");
+        string favicon = user.getMaSociete().getFavicon();
+
+        jspOut.write("\n");
+        jspOut.write("<!DOCTYPE html>\n");
+        jspOut.write("<html>\n");
+        jspOut.write("    <head>\n");
+        jspOut.write("        <!--<meta charset=\"UTF-8\">-->\n");
+        jspOut.write("        <meta http-equiv=\"Content-Type\" content=\"text/html; charset=iso-8859-15\">\n");
+        jspOut.write("        <title>ERP-Prospection</title>\n");
+        jspOut.write("        <!-- Tell the browser to be responsive to screen width -->\n");
+        jspOut.write("        <meta content=\"width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no\" name=\"viewport\">\n");
+        jspOut.write("        ");
+        JspInclude.inclure(Html, request, jspOut, "module.jsp", "elements/css.jsp");
+        jspOut.write("\n");
+        jspOut.write("        <script type=\"module\" src=\"" + request.getContextPath() +
+        "/assets/js/breadcrumb/breadcrumb.js\"></script>\n");
+        jspOut.write("        <link rel=\"icon\" type=\"image/png\" href=\"" + request.getContextPath() + "/");
+        jspOut.print(favicon);
+        jspOut.write("\">\n");
+        jspOut.write("        <script src=\"" + request.getContextPath() + "/dist/js/chart.js\"></script>\n");
+        jspOut.write("    </head>\n");
+        jspOut.write("    <body class=\"skin-yellow-light sidebar-mini\">\n");
+        jspOut.write("        <!-- Loader  -->\n");
+        jspOut.write("        <div id=\"loader\" style=\"display: none;\" class=\"loading-state\">\n");
+        jspOut.write("            <div class=\"loading\"></div>\n");
+        jspOut.write("        </div>\n");
+        jspOut.write("\n");
+        jspOut.write("        <!-- Site wrapper -->\n");
+        jspOut.write("        <div class=\"wrapper\" style=\"max-width:none !important;padding: 0 !important;\">\n");
+        jspOut.write("            <!-- Header -->\n");
+        jspOut.write("            ");
+        JspInclude.inclure(Html, request, jspOut, "module.jsp", "elements/header.jsp");
+        jspOut.write("\n");
+        jspOut.write("            <!-- =============================================== -->\n");
+        jspOut.write("            <!-- Menu Gauche -->\n");
+        jspOut.write("            ");
+        JspInclude.inclure(Html, request, jspOut, "module.jsp", "elements/menu/module.jsp");
+        jspOut.write("\n");
+        jspOut.write("            <!-- =============================================== -->\n");
+        jspOut.write("            <!-- Content -->\n");
+        jspOut.write("            ");
+        try
+        {
+            jspOut.write("\n");
+            jspOut.write("            <div id=\"butjsp\"> ");
+            JspInclude.inclure(Html, request, jspOut, "module.jsp", but);
+            jspOut.write("</div>\n");
+            jspOut.write("            ");
+        }
+        catch (Exception e)
+        {
+            jspOut.write("\n");
+            jspOut.write("            <script language=\"JavaScript\"> alert('");
+            jspOut.print(e.getMessage().toUpperCase());
+            jspOut.write("');\n");
+            jspOut.write("                history.back();</script>\n");
+            jspOut.write("                ");
+
+        }
+
+        jspOut.write("\n");
+        jspOut.write("            <!-- =============================================== -->\n");
+        jspOut.write("            <!-- Footer -->\n");
+        jspOut.write("            ");
+        JspInclude.inclure(Html, request, jspOut, "module.jsp", "elements/footer.jsp");
+        jspOut.write("\n");
+        jspOut.write("            <!-- =============================================== -->\n");
+        jspOut.write("            <!-- Panel -->\n");
+        jspOut.write("\n");
+        jspOut.write("            <!-- =============================================== -->\n");
+        jspOut.write("        </div>\n");
+        jspOut.write("        <!-- ./wrapper -->\n");
+        jspOut.write("        ");
+        JspInclude.inclure(Html, request, jspOut, "module.jsp", "elements/js.jsp");
+        jspOut.write("\n");
+        jspOut.write("        <script>\n");
+        jspOut.write("\n");
+        jspOut.write("            runWScommunication('");
+        jspOut.print(user.getUser().getTuppleID());
+        jspOut.write("');\n");
+        jspOut.write("        </script>\n");
+        jspOut.write("        <script src=\"" + request.getContextPath() + "/apjplugins/champcalcul.js\" defer></script>      \n");
+        jspOut.write("        <script src=\"" + request.getContextPath() + "/apjplugins/champdate.js\" defer></script>      \n");
+        jspOut.write("        <script src=\"" + request.getContextPath() + "/apjplugins/champautocomplete.js\" defer></script>\n");
+        jspOut.write("        <script src=\"" + request.getContextPath() + "/apjplugins/addLine.js\" defer></script>\n");
+        jspOut.write("        <script src=\"" + request.getContextPath() + "/apjplugins/moreAction.js\" defer></script>\n");
+        jspOut.write("        <script language=\"JavaScript\">\n");
+        jspOut.write("\n");
+        jspOut.write("        </script>\n");
+        jspOut.write("    </body>\n");
+        jspOut.write("    <script>\n");
+        jspOut.write("    </script>\n");
+        jspOut.write("</html>\n");
+
+    }
+    catch (ConcurrentAccessTimeoutException e)
+    {
+        jspOut.println("<script language='JavaScript'> document.location.replace('/cnaps-war/');</script>");
+    }
+}

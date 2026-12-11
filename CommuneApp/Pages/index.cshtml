@@ -1,0 +1,166 @@
+@page "/index.jsp"
+@* Portage de index.jsp (projet-standard) : page JSP compilee en code C#, meme logique et meme HTML *@
+@using System
+@using System.Collections.Generic
+@using System.IO
+@using System.Linq
+@using System.Reflection
+@using System.Text
+@using global::JavaCompat
+@using global::bean
+@using global::utilitaire
+@using CGenUtil = global::bean.CGenUtil
+@using Utilitaire = global::utilitaire.Utilitaire
+@using BeanChamp = global::bean.Champ
+@using global::CinemaApp.Web
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    HttpServletResponse response = Jsp.Response(ViewContext.HttpContext);
+    HttpSession session = request.getSession();
+    JspWriter jspOut = new JspWriter(Output);
+ string but="" ; string queryString="" ; try { queryString=request.getQueryString();
+    but="pages/testLogin.jsp" ; if (queryString !=null && !queryString.Equals("")) { but +="?" +
+            queryString; } } catch (Exception ex) {
+jspOut.write("\n");
+jspOut.write("<script language=\"JavaScript\">\n");
+jspOut.write("    alert(\"");
+jspOut.print(ex.getMessage());
+jspOut.write("\");\n");
+jspOut.write("    document.location.replace(\"../index.jsp\");\n");
+jspOut.write("</script>\n");
+ }
+jspOut.write("\n");
+jspOut.write("\n");
+jspOut.write("<!DOCTYPE html>\n");
+jspOut.write("<html lang=\"fr\">\n");
+jspOut.write("\n");
+jspOut.write("<head>\n");
+jspOut.write("    <meta charset=\"utf-8\" />\n");
+jspOut.write("    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n");
+jspOut.write("    <title>Connexion</title>\n");
+jspOut.write("\n");
+jspOut.write("    <link href=\"" + request.getContextPath() + "/assets/css/refontlogin.css\"\n");
+jspOut.write("          rel=\"stylesheet\">\n");
+jspOut.write("    <link href=\"" + request.getContextPath() + "/assets/css/apj-global-style.css\"\n");
+jspOut.write("          rel=\"stylesheet\">\n");
+jspOut.write("    <link rel=\"icon\" type=\"image/png\" href=\"" + request.getContextPath() + "/assets/img/favicon-activo.png\">\n");
+jspOut.write("</head>\n");
+jspOut.write("\n");
+jspOut.write("<body>\n");
+jspOut.write("<div class=\"page\">\n");
+jspOut.write("    <div class=\"frame\">\n");
+jspOut.write("        <!-- Left / Form -->\n");
+jspOut.write("        <section class=\"panel-left\">\n");
+jspOut.write("            <!-- miova icon de projet -->\n");
+jspOut.write("            <header class=\"brand\" style=\"text-align: center; margin-top: 70px;\">\n");
+jspOut.write("                <img class=\"logo\"\n");
+jspOut.write("                     src=\"" + request.getContextPath() + "/assets/img/logo-activo.png\"\n");
+jspOut.write("                     alt=\"Logo\">\n");
+jspOut.write("            </header>\n");
+jspOut.write("            <!-- <img class=\"logo\" src=\"" + request.getContextPath() + "/assets/img/Logo-Async-Footer.png\" alt=\"Logo Async\"> -->\n");
+jspOut.write("            <main class=\"card\">\n");
+jspOut.write("                <h1>Connexion</h1>\n");
+jspOut.write("                <p class=\"subtitle\">Accédez à vos outils de gestion</p>\n");
+jspOut.write("\n");
+jspOut.write("                <form class=\"form\" action=\"");
+jspOut.print(but);
+jspOut.write("\" method=\"post\">\n");
+jspOut.write("                    <label class=\"field\">\n");
+jspOut.write("                        <span class=\"label\">Identifiant</span>\n");
+jspOut.write("                        <span class=\"input-wrap\">\n");
+jspOut.write("                                <span class=\"icon\" aria-hidden=\"true\">\n");
+jspOut.write("                                    <!-- user icon -->\n");
+jspOut.write("                                    <svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\"\n");
+jspOut.write("                                         fill=\"currentColor\">\n");
+jspOut.write("                                        <path\n");
+jspOut.write("                                                d=\"M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-5.33 0-8 2.67-8 6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1c0-3.33-2.67-6-8-6z\" />\n");
+jspOut.write("                                    </svg>\n");
+jspOut.write("                                </span>\n");
+jspOut.write("                                <input type=\"text\" name=\"identifiant\"\n");
+jspOut.write("                                       placeholder=\"Entrez votre identifiant\" required />\n");
+jspOut.write("                            </span>\n");
+jspOut.write("                    </label>\n");
+jspOut.write("\n");
+jspOut.write("                    <label class=\"field\">\n");
+jspOut.write("                        <span class=\"label\">Mot de passe</span>\n");
+jspOut.write("                        <span class=\"input-wrap\">\n");
+jspOut.write("                                <span class=\"icon\" aria-hidden=\"true\">\n");
+jspOut.write("                                    <!-- lock icon -->\n");
+jspOut.write("                                    <svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\"\n");
+jspOut.write("                                         fill=\"currentColor\">\n");
+jspOut.write("                                        <path\n");
+jspOut.write("                                                d=\"M17 10h-1V7a4 4 0 0 0-8 0v3H7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zm-6 0V7a3 3 0 0 1 6 0v3z\" />\n");
+jspOut.write("                                    </svg>\n");
+jspOut.write("                                </span>\n");
+jspOut.write("                                <input id=\"password-input\" type=\"password\" name=\"passe\"\n");
+jspOut.write("                                       placeholder=\"Entrez votre mot de passe\" required />\n");
+jspOut.write("                                <button id=\"toggle-password\" class=\"toggle-eye\" type=\"button\"\n");
+jspOut.write("                                    aria-label=\"Afficher le mot de passe\" aria-pressed=\"false\"\n");
+jspOut.write("                                    title=\"Afficher le mot de passe\">\n");
+jspOut.write("                                    <svg viewBox=\"0 0 24 24\" width=\"18\" height=\"18\"\n");
+jspOut.write("                                         fill=\"currentColor\">\n");
+jspOut.write("                                        <path\n");
+jspOut.write("                                                d=\"M12 5C7 5 2.73 8.11 1 12c1.73 3.89 6 7 11 7s9.27-3.11 11-7c-1.73-3.89-6-7-11-7zm0 12a5 5 0 1 1 5-5 5 5 0 0 1-5 5zm0-8a3 3 0 1 0 3 3 3 3 0 0 0-3-3z\" />\n");
+jspOut.write("                                    </svg>\n");
+jspOut.write("                                </button>\n");
+jspOut.write("                            </span>\n");
+jspOut.write("                    </label>\n");
+jspOut.write("\n");
+jspOut.write("                    <!-- <button class=\"btn-primary\" type=\"submit\">Se connecter</button> -->\n");
+jspOut.write("                    <button class=\"btn-primary\" id=\"login-btn\" type=\"submit\">\n");
+jspOut.write("                        <span id=\"login-btn-text\">Se connecter</span>\n");
+jspOut.write("                        <!-- <span id=\"login-btn-loader\"\n");
+jspOut.write("                            style=\"display:none;vertical-align:middle;margin-left:8px;\">\n");
+jspOut.write("                            <svg width=\"22\" height=\"22\" viewBox=\"0 0 50 50\">\n");
+jspOut.write("                                <circle cx=\"25\" cy=\"25\" r=\"20\" fill=\"none\"\n");
+jspOut.write("                                    stroke=\"#fff\" stroke-width=\"5\"\n");
+jspOut.write("                                    stroke-linecap=\"round\"\n");
+jspOut.write("                                    stroke-dasharray=\"31.4 31.4\"\n");
+jspOut.write("                                    stroke-dashoffset=\"0\">\n");
+jspOut.write("                                    <animateTransform attributeName=\"transform\"\n");
+jspOut.write("                                        type=\"rotate\" from=\"0 25 25\" to=\"360 25 25\"\n");
+jspOut.write("                                        dur=\"0.8s\" repeatCount=\"indefinite\" />\n");
+jspOut.write("                                </circle>\n");
+jspOut.write("                            </svg>\n");
+jspOut.write("                        </span> -->\n");
+jspOut.write("                    </button>\n");
+jspOut.write("                </form>\n");
+jspOut.write("            </main>\n");
+jspOut.write("\n");
+jspOut.write("            <footer class=\"footer\">\n");
+jspOut.write("                <img class=\"logo\"\n");
+jspOut.write("                     src=\"" + request.getContextPath() + "/assets/img/Logo-Async-Footer.png\"\n");
+jspOut.write("                     alt=\"Logo Async\">\n");
+jspOut.write("                <span class=\"by\">by BICI</span>\n");
+jspOut.write("            </footer>\n");
+jspOut.write("        </section>\n");
+jspOut.write("\n");
+jspOut.write("        <!-- Right / Illustration -->\n");
+jspOut.write("        <aside class=\"panel-right\" aria-hidden=\"true\">\n");
+jspOut.write("            <div class=\"image\">\n");
+jspOut.write("            </div>\n");
+jspOut.write("        </aside>\n");
+jspOut.write("    </div>\n");
+jspOut.write("</div>\n");
+jspOut.write("<script src=\"" + request.getContextPath() + "/assets/js/password-toggle.js\"></script>\n");
+jspOut.write("</body>\n");
+jspOut.write("\n");
+jspOut.write("</html>\n");
+jspOut.write("<!-- script loader -->\n");
+jspOut.write("<!-- <script>\n");
+jspOut.write("document.addEventListener('DOMContentLoaded', function () {\n");
+jspOut.write("var form = document.querySelector('.form');\n");
+jspOut.write("var btn = document.getElementById('login-btn');\n");
+jspOut.write("var btnText = document.getElementById('login-btn-text');\n");
+jspOut.write("var btnLoader = document.getElementById('login-btn-loader');\n");
+jspOut.write("if (form && btn) {\n");
+jspOut.write("form.addEventListener('submit', function (e) {\n");
+jspOut.write("btn.disabled = true;\n");
+jspOut.write("btn.style.background = '#bdbdbd';\n");
+jspOut.write("btnText.style.opacity = '0.6';\n");
+jspOut.write("btnLoader.style.display = 'inline-block';\n");
+jspOut.write("});\n");
+jspOut.write("}\n");
+jspOut.write("});\n");
+jspOut.write("</script> -->");
+}

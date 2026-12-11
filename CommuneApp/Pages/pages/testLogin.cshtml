@@ -1,0 +1,136 @@
+@page "/pages/testLogin.jsp"
+@* Portage de testLogin.jsp (projet-standard) : page JSP compilee en code C#, meme logique et meme HTML *@
+@using System
+@using System.Collections.Generic
+@using System.IO
+@using System.Linq
+@using System.Reflection
+@using System.Text
+@using global::JavaCompat
+@using global::bean
+@using global::lc
+@using global::mg.cnaps.configuration
+@using global::user
+@using global::utilitaire
+@using TypeObjet = global::bean.TypeObjet
+@using Configuration = global::mg.cnaps.configuration.Configuration
+@using CGenUtil = global::bean.CGenUtil
+@using Direction = global::lc.Direction
+@using BeanChamp = global::bean.Champ
+@using global::CinemaApp.Web
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    HttpServletResponse response = Jsp.Response(ViewContext.HttpContext);
+    HttpSession session = request.getSession();
+    JspWriter jspOut = new JspWriter(Output);
+    jspOut.write("\n");
+
+    UserEJB u = new UserEJBBeanProjet(); // Java : new UserEJBBean()
+    string username = null;
+    string pwd = null;
+    string interim = null;
+    string service = null;
+    historique.MapUtilisateur ut = null;
+    string lien;
+    string queryString;
+    string ip = null;
+    string host = null;
+    string mot_vide = "";
+    string mot_avec_espace = "mot espace";
+    string mot = "mot";
+    string mot_null = null;
+    Configuration[] configo = null;
+    string escale = null;
+    jspOut.write("\n");
+    jspOut.write("\n");
+    try
+    {
+
+        username = request.getParameter("identifiant");
+        pwd = request.getParameter("passe");
+        escale = request.getParameter("escale");
+        interim = request.getParameter("interim");
+        service = request.getParameter("service");
+        //u = UserEJBClient.lookupUserEJBBeanLocal();
+
+        u.testLogin(username, pwd, interim, service);
+        string langue = "fr";
+        if (request.getParameter("langue") != null && !request.getParameter("langue").isEmpty()) langue =
+request.getParameter("langue");
+        u.setLangue(langue);
+        if (langue.equalsIgnoreCase("fr") == false)
+        {
+            string filePath = request.getServletContext().getRealPath("/traduction.txt");
+            u.setMapTraduction(MultiLangue.fileToHash(new FileReader(filePath)));
+        }
+        session.setAttribute("langue", langue);
+        configo = u.findConfiguration();
+        session.setMaxInactiveInterval(216000);
+        session.setAttribute("u", u);
+        session.setAttribute("config", configo);
+        ut = u.getUser();
+        TypeObjet crd = new TypeObjet();
+        crd.setNomTable("LOG_DIRECTION");
+        crd.setId(ut.getAdruser());
+        Console.WriteLine("AVANT MIDATY LOG DIR " + utilitaire.Utilitaire.heureCouranteHMS());
+        TypeObjet[] ret = (TypeObjet[])CGenUtil.rechercher(crd, null, null, "");
+        Console.WriteLine("APRESSS MIDATY LOG DIR " + utilitaire.Utilitaire.heureCouranteHMS());
+        session.setAttribute("entmenu", "_all-skins");
+        session.setAttribute("langue", "fr");
+        lien = "module.jsp";
+        if (session.getAttribute("pageName") != null)
+        {
+            string pageName = session.getValue("pageName").toString();
+            if (!pageName.Equals(""))
+            {
+                lien = pageName;
+            }
+        }
+        queryString = "but=accueil.jsp";
+        string queryURL = request.getQueryString();
+        if (queryURL != null && !queryURL.Equals(""))
+        {
+
+            queryString = queryURL;
+        }
+        if (ret.Length > 0)
+        {
+            session.setAttribute("dirlib", ret[0].getVal());
+            u.setIdDirection(ret[0].getVal());
+        }
+        else
+        {
+            session.setAttribute("dirlib", "%");
+        }
+        session.setAttribute("dir", "%");
+        session.setAttribute("lien", lien);
+        string menu = "admin.jsp";
+        session.setAttribute("menu", menu);
+        jspOut.println("<script language='JavaScript'> document.location.replace('" + lien + "?" + queryString +
+"');</script>");
+
+    }
+    catch (Exception e)
+    {
+
+        e.printStackTrace();
+        jspOut.write("\n");
+        jspOut.write("<script language=\"JavaScript\">\n");
+        jspOut.write("    alert('");
+        jspOut.print(e.getMessage());
+        jspOut.write("');\n");
+        jspOut.write("    history.back();\n");
+        jspOut.write("</script>\n");
+
+        return;
+    }
+    jspOut.write("\n");
+    jspOut.write("\n");
+    jspOut.write("\n");
+    jspOut.write("\n");
+    jspOut.write("<script language='JavaScript'> document.location.replace('");
+    jspOut.print(lien);
+    jspOut.write("?\"");
+    jspOut.print(queryString);
+    jspOut.write("');</script>\n");
+}

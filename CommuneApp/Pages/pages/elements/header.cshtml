@@ -1,0 +1,126 @@
+@* Portage de elements/header.jsp (projet-standard) : page JSP compilee en code C#, meme logique et meme HTML *@
+@using System
+@using System.Collections.Generic
+@using System.IO
+@using System.Linq
+@using System.Reflection
+@using System.Text
+@using global::JavaCompat
+@using global::bean
+@using global::historique
+@using global::user
+@using MapUtilisateur = global::historique.MapUtilisateur
+@using UserEJB = global::user.UserEJB
+@using Constante = global::bean.Constante
+@using BeanChamp = global::bean.Champ
+@using global::CinemaApp.Web
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    HttpServletResponse response = Jsp.Response(ViewContext.HttpContext);
+    HttpSession session = request.getSession();
+    JspWriter jspOut = new JspWriter(Output);
+    HttpSession sess = request.getSession();
+    string lang = "fr";
+jspOut.write("\n");
+
+    string lien = (string) session.getValue("lien");
+    try {
+        UserEJB ue = (UserEJB) session.getValue("u");
+        string logo = ue.getMaSociete().getLogoHeader();
+        MapUtilisateur u = ue.getUser();
+        MapUtilisateur map = ue.getUser();
+jspOut.write("\n");
+jspOut.write("<script>\n");
+jspOut.write("    document.addEventListener('DOMContentLoaded', function () {\n");
+jspOut.write("        var userSpan = document.getElementById('user-login-span');\n");
+jspOut.write("        var popup = document.getElementById('custom-popup');\n");
+jspOut.write("        if (userSpan && popup) {\n");
+jspOut.write("            userSpan.addEventListener('click', function (e) {\n");
+jspOut.write("                e.stopPropagation();\n");
+jspOut.write("                popup.style.display = 'block';\n");
+jspOut.write("            });\n");
+jspOut.write("            document.addEventListener('click', function (e) {\n");
+jspOut.write("                if (!popup.contains(e.target) && e.target !== userSpan) {\n");
+jspOut.write("                    popup.style.display = 'none';\n");
+jspOut.write("                }\n");
+jspOut.write("            });\n");
+jspOut.write("        }\n");
+jspOut.write("    });\n");
+jspOut.write("\n");
+jspOut.write("</script>\n");
+jspOut.write("<style type=\"text/css\">\n");
+jspOut.write("    #custom-popup {\n");
+jspOut.write("        animation: fadeInPopup 0.25s;\n");
+jspOut.write("    }\n");
+jspOut.write("    @keyframes fadeInPopup {\n");
+jspOut.write("        from { opacity: 0; transform: translateY(-10px); }\n");
+jspOut.write("        to { opacity: 1; transform: translateY(0); }\n");
+jspOut.write("    }\n");
+jspOut.write("    .breadcrumb {\n");
+jspOut.write("        padding-left: 20px;\n");
+jspOut.write("    }\n");
+jspOut.write("\n");
+jspOut.write("</style>\n");
+jspOut.write("<header class=\"main-header\" style=\"position: fixed; left: 0; right: 0;\">\n");
+jspOut.write("    <!-- Logo -->\n");
+jspOut.write("    <a style=\"background-color:#ffffff; height:50px;\" href=\"");
+jspOut.print(lien);
+jspOut.write("?but=accueil.jsp");
+jspOut.write("\" class=\"logo d-none\">\n");
+jspOut.write("        <!-- mini logo for sidebar mini 50x50 pixels -->\n");
+jspOut.write("\n");
+jspOut.write("        <span class=\"logo-mini\" style=\"color: ");
+jspOut.print(Constante.constanteCouleur);
+jspOut.write(";font-weight: 600;\"><img style=\"width: 3em;\" src=\"" + request.getContextPath() + "/");
+jspOut.print(logo);
+jspOut.write("\"/></span>\n");
+jspOut.write("        <!-- logo for regular state and mobile devices -->\n");
+jspOut.write("        <span class=\"logo-lg\">  <img style=\"width: auto;height: 25px;\" src=\"" + request.getContextPath() + "/");
+jspOut.print(logo);
+jspOut.write("\"/> </span>\n");
+jspOut.write("    </a>\n");
+jspOut.write("    <!-- Header Navbar: style can be found in header.less -->\n");
+jspOut.write("    <nav style=\"background:#ffffff;  height: 10px;\" class=\"navbar navbar-static-top\" role=\"navigation\">\n");
+jspOut.write("        <!-- Sidebar toggle button-->\n");
+jspOut.write("        <button class=\"sidebar-toggle\" style=\"background:none;border:none;cursor:pointer;color:");
+jspOut.print(Constante.constanteCouleur);
+jspOut.write("\"\n");
+jspOut.write("                data-toggle=\"offcanvas\" role=\"button\" aria-label=\"Toggle navigation\">\n");
+jspOut.write("\n");
+jspOut.write("            <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"18\" height=\"18\" viewBox=\"0 0 12 13\" fill=\"none\">\n");
+jspOut.write("                <path\n");
+jspOut.write("                        d=\"M9.05 8.1828V4.84946C9.05 4.73924 8.99722 4.66446 8.89167 4.62513C8.78611 4.58579 8.69444 4.60502 8.61667 4.6828L7.13333 6.16613C7.03333 6.26613 6.98333 6.3828 6.98333 6.51613C6.98333 6.64946 7.03333 6.76613 7.13333 6.86613L8.61667 8.34946C8.69444 8.42724 8.78611 8.44646 8.89167 8.40713C8.99722 8.3678 9.05 8.29302 9.05 8.1828ZM1 12.5161C0.725 12.5161 0.489611 12.4182 0.293833 12.2223C0.0979445 12.0265 0 11.7911 0 11.5161V1.51613C0 1.24113 0.0979445 1.00568 0.293833 0.809795C0.489611 0.614017 0.725 0.516129 1 0.516129H11C11.275 0.516129 11.5104 0.614017 11.7063 0.809795C11.9021 1.00568 12 1.24113 12 1.51613V11.5161C12 11.7911 11.9021 12.0265 11.7063 12.2223C11.5104 12.4182 11.275 12.5161 11 12.5161H1ZM3.45 11.5161V1.51613H1V11.5161H3.45ZM4.45 11.5161H11V1.51613H4.45V11.5161Z\"\n");
+jspOut.write("                        fill=\"currentColor\" />\n");
+jspOut.write("            </svg>\n");
+jspOut.write("        </button>\n");
+jspOut.write("\n");
+jspOut.write("        <div class=\"navbar-custom-menu\">\n");
+jspOut.write("            <ul class=\"nav navbar-nav\">\n");
+jspOut.write("                <!-- User Account: style can be found in dropdown.less -->\n");
+jspOut.write("                <li class=\"dropdown user user-menu\" style=\"display: flex; align-items: center; margin: 20px; position: relative;\">\n");
+jspOut.write("                            <span style=\"display: flex; align-items: center; cursor: pointer;\" id=\"user-login-span\">\n");
+jspOut.write("                                <svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 12 12\" fill=\"none\" style=\"margin-right: 6px;\">\n");
+jspOut.write("                                    <path\n");
+jspOut.write("                                            d=\"M5.99984 6C7.47317 6 8.6665 4.80667 8.6665 3.33333C8.6665 1.86 7.47317 0.666666 5.99984 0.666666C4.5265 0.666666 3.33317 1.86 3.33317 3.33333C3.33317 4.80667 4.5265 6 5.99984 6ZM5.99984 7.33333C4.21984 7.33333 0.666504 8.22667 0.666504 10V11.3333H11.3332V10C11.3332 8.22667 7.77984 7.33333 5.99984 7.33333Z\"\n");
+jspOut.write("                                            fill=\"#1C1F21\" />\n");
+jspOut.write("                                </svg>\n");
+jspOut.write("                                <span class=\"hidden-xs\" style=\"color:");
+jspOut.print(Constante.constanteCouleur);
+jspOut.write("\">");
+jspOut.print(map.getLoginuser());
+jspOut.write("</span>\n");
+jspOut.write("                            </span>\n");
+jspOut.write("                    <div id=\"custom-popup\" style=\"display:none; position:absolute; top:40px; right:0; min-width:180px; background:#fff; box-shadow:0 8px 24px rgba(0,0,0,0.18); border-radius:10px; z-index:9999; padding:18px 16px;\">\n");
+jspOut.write("                        <a href=\"deconnexion.jsp\" class=\"btn btn-primary\" style=\"width:100%;box-shadow:0 2px 8px rgba(25,118,210,0.12);border-radius:6px;\">D&eacute;connexion</a>\n");
+jspOut.write("                    </div>\n");
+jspOut.write("                </li>\n");
+jspOut.write("            </ul>\n");
+jspOut.write("        </div>\n");
+jspOut.write("    </nav>\n");
+jspOut.write("\n");
+jspOut.write("</header>\n");
+    } catch (ConcurrentAccessTimeoutException e) {
+        jspOut.println("<script language='JavaScript'> document.location.replace('/cnaps-war/');</script>");
+    }
+jspOut.write("\n");
+}

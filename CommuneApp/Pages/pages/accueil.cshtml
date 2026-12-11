@@ -1,0 +1,16 @@
+@* Page d'accueil, affichee dans le gabarit : /pages/module.jsp?but=accueil.jsp *@
+@using global::JavaCompat
+@using global::user
+@using global::CinemaApp.Web
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    UserEJB u = (UserEJB)request.getSession().getAttribute("u");
+}
+<div class="content-wrapper">
+    <div class="row m-0">
+        <div class="col-md-12 nopadding">
+            <h1 class="title-service h142pxBold m-0">Accueil</h1>
+            <p class="desc-service h617pxRegular">Bienvenue @u.getUser().getNomuser()</p>
+        </div>
+    </div>
+</div>

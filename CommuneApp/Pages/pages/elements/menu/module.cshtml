@@ -1,0 +1,97 @@
+@* Portage de elements/menu/module.jsp (projet-standard) : page JSP compilee en code C#, meme logique et meme HTML *@
+@using System
+@using System.Collections.Generic
+@using System.IO
+@using System.Linq
+@using System.Reflection
+@using System.Text
+@using global::JavaCompat
+@using global::menu
+@using global::mg.cnaps.utilisateur
+@using global::user
+@using MenuDynamique = global::menu.MenuDynamique
+@using CNAPSUser = global::mg.cnaps.utilisateur.CNAPSUser
+@using UserEJB = global::user.UserEJB
+@using BeanChamp = global::bean.Champ
+@using global::CinemaApp.Web
+@using Microsoft.AspNetCore.Mvc.ViewEngines
+@inject ICompositeViewEngine viewEngine
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    HttpServletResponse response = Jsp.Response(ViewContext.HttpContext);
+    HttpSession session = request.getSession();
+    JspWriter jspOut = new JspWriter(Output);
+    bool pageExiste(string href) {
+        int i = href == null ? -1 : href.IndexOf("but=");
+        return i >= 0 && viewEngine.GetView(null, Jsp.Vue(href.Substring(i + 4)), false).Success;
+    }
+    HttpSession sess = request.getSession();
+    string lang = "fr";
+    if (sess.getAttribute("lang") != null) {
+        lang = JString.valueOf(sess.getAttribute("lang"));
+    }
+    ResourceBundle RB = ResourceBundle.getBundle("text", new Locale(lang));
+
+    try {
+        if (request.getParameter("currentMenu") != null && !request.getParameter("currentMenu").isEmpty()) {
+            session.setAttribute("currentMenu", request.getParameter("currentMenu"));
+        }
+        string currentMenu = (string) request.getSession().getAttribute("currentMenu");
+
+        UserEJB u = (UserEJB) session.getAttribute("u");
+        CNAPSUser cnapsUser = u.getCnapsUser();
+
+        List<List<MenuDynamique>> arbre = null;
+        if (session.getAttribute("MENU") == null) {
+            arbre = MenuDynamique.getElementMenu(request, u.getUser(), cnapsUser);
+            // MENUDYNAMIQUE (base partagee avec Cinema) : on retire les entrees dont la page n'existe pas dans cette application
+            for (int n = (arbre == null ? 0 : arbre.Count) - 1; n >= 0; n--) {
+                List<MenuDynamique> fils = n + 1 < arbre.Count ? arbre[n + 1] : new List<MenuDynamique>();
+                arbre[n].RemoveAll(m => !fils.Any(f => f.getId_pere() == m.getId()) && !pageExiste(m.getHref()));
+            }
+            session.setAttribute("MENU", arbre);
+        } else {
+            arbre = (List<List<MenuDynamique>>) session.getAttribute("MENU");
+        }
+        string logo = u.getMaSociete().getLogoHeader();
+jspOut.write("\n");
+jspOut.write("\n");
+jspOut.write("<aside class=\"main-sidebar\">\n");
+jspOut.write("\n");
+jspOut.write("    <div class=\"sidebar-icons-panel\">\n");
+jspOut.write("        <div class=\"sidebar-logo-top mb-5\">\n");
+jspOut.write("            <a href=\"" + request.getContextPath() + "/pages/module.jsp?but=accueil.jsp\" class=\"logo-mini\" style=\"color: #103a8e;font-weight: 600;\">\n");
+jspOut.write("                <img style=\"width: 90%;height: auto;\" src=\"" + request.getContextPath() + "/");
+jspOut.print(logo);
+jspOut.write("\">\n");
+jspOut.write("            </a>\n");
+jspOut.write("        </div>\n");
+jspOut.write("        \n");
+jspOut.write("        <div class=\"sidebar-logo-bottom\">\n");
+jspOut.write("            <img src=\"" + request.getContextPath() + "/assets/img/logo_A.png\" alt=\"logo\">\n");
+jspOut.write("        </div>\n");
+jspOut.write("    </div>\n");
+jspOut.write("\n");
+jspOut.write("    <div class=\"sidebar-submenu-panel\" id=\"sidebarSubmenuPanel\">\n");
+jspOut.write("        \n");
+jspOut.write("    </div>\n");
+jspOut.write("\n");
+jspOut.write("</aside>\n");
+jspOut.write("\n");
+jspOut.write("\n");
+jspOut.write("<script>\n");
+jspOut.write("    var MENU_DATA    = ");
+jspOut.print(MenuDynamique.renderMenuJson(arbre, RB));
+jspOut.write(";\n");
+jspOut.write("    var CURRENT_MENU = \"");
+jspOut.print(currentMenu != null ? currentMenu : "");
+jspOut.write("\";\n");
+jspOut.write("</script>\n");
+jspOut.write("\n");
+jspOut.write("<script src=\"" + request.getContextPath() + "/assets/js/sidebar.js\"></script>\n");
+jspOut.write("\n");
+
+    } catch (ConcurrentAccessTimeoutException e) {
+        jspOut.println("<script>document.location.replace('/socobis/');</script>");
+    }
+}
