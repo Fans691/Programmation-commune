@@ -8,6 +8,6 @@ build_property.PlatformNeutralAssembly =
 build_property.EnforceExtendedAnalyzerRules = 
 build_property._SupportedPlatformList = Linux,macOS,Windows
 build_property.RootNamespace = APJ
-build_property.ProjectDir = D:\ETU004043\S5\programmation\Commune\Framework\APJ-CSharp\
+build_property.ProjectDir = D:\ITU\PROGGGY\S5\apj\Commune-Gestion\Programmation-commune\Framework\APJ-CSharp\
 build_property.EnableComHosting = 
 build_property.EnableGeneratedComInterfaceComImportInterop = 

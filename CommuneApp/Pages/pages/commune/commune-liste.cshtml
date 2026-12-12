@@ -1,0 +1,62 @@
+@* Liste des communes (vue COMMUNE_LIB) : PageRecherche du framework *@
+@using System
+@using global::JavaCompat
+@using global::affichage
+@using PageRecherche = global::affichage.PageRecherche
+@using CommuneLib = global::commune.CommuneLib
+@using global::CinemaApp.Web
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    HttpServletResponse response = Jsp.Response(ViewContext.HttpContext);
+    HttpSession session = request.getSession();
+    JspWriter jspOut = new JspWriter(Output);
+ try{
+    CommuneLib o = new CommuneLib();
+    string[] listeCrt = {"nom"};
+    string[] libEntete = {"id","nom","adresse","telephone","nb_fokontany"};
+    PageRecherche pr = new PageRecherche(o, request, listeCrt, null, 3, libEntete, libEntete.Length);
+    pr.setTitre("Liste des communes");
+    pr.setUtilisateur((user.UserEJB) session.getValue("u"));
+    pr.setLien((string) session.getValue("lien"));
+    pr.setApres("commune/commune-liste.jsp");
+    pr.getFormu().getChamp("nom").setLibelle("Commune");
+    pr.creerObjetPage(libEntete, null);
+
+    pr.getTableau().setLien(new string[]{pr.getLien() + "?but=commune/commune-fiche.jsp"});
+    pr.getTableau().setColonneLien(new string[]{"id"});
+    pr.getTableau().setAttLien(new string[]{"id"});
+    pr.getTableau().setLibelleAffiche(new string[]{"Id","Commune","Adresse de la mairie","T&eacute;l&eacute;phone","Fokontany"});
+jspOut.write("\n");
+jspOut.write("<div class=\"content-wrapper\">\n");
+jspOut.write("    <section class=\"content-header\">\n");
+jspOut.write("        <h1>");
+jspOut.print(pr.getTitre());
+jspOut.write("</h1>\n");
+jspOut.write("        <a class=\"btn btn-primary\" href=\"");
+jspOut.print(pr.getLien());
+jspOut.write("?but=commune/commune-saisie.jsp\">Nouvelle commune</a>\n");
+jspOut.write("    </section>\n");
+jspOut.write("    <section class=\"content\">\n");
+jspOut.write("        <form action=\"");
+jspOut.print(pr.getLien());
+jspOut.write("?but=");
+jspOut.print(pr.getApres());
+jspOut.write("\" method=\"post\">\n");
+    jspOut.println(pr.getFormu().getHtmlEnsemble());
+jspOut.write("        </form>\n");
+    jspOut.println(pr.getTableauRecap().getHtml());
+jspOut.write("        <br>\n");
+    jspOut.println(pr.getTableau().getHtml());
+    jspOut.println(pr.getBasPage());
+jspOut.write("    </section>\n");
+jspOut.write("</div>\n");
+ } catch (Exception e) {
+  e.printStackTrace();
+jspOut.write("\n");
+jspOut.write("<script language=\"JavaScript\"> alert('");
+jspOut.print(e.getMessage());
+jspOut.write("');\n");
+jspOut.write("    history.back();\n");
+jspOut.write("</script>\n");
+ }
+}

@@ -4,3 +4,9 @@
 *.user
 *.suo
 **/apj.properties
+
+
+# Instructions pour Claude Code (locales)
+CLAUDE.md
+installer.log
+import-base.log

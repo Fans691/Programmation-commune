@@ -1,0 +1,75 @@
+@* Carte des logements (coordonnees LATITUDE / LONGITUDE, vue LOGEMENT_LIB) : Leaflet + tuiles OpenStreetMap.
+   affichage.Carte du framework non utilisee : elle depend de l'API Mapbox v4 (fermee, jeton invalide) et de PostGIS.
+   Filtres : &id_commune=..., &id=LOG... (centre sur un logement). *@
+@using System
+@using System.Globalization
+@using global::JavaCompat
+@using CGenUtil = global::bean.CGenUtil
+@using LogementLib = global::logement.LogementLib
+@using Commune = global::commune.Commune
+@using global::CinemaApp.Web
+@functions {
+    internal static string js(string s) { return s == null ? "" : s.Replace("\\", "\\\\").Replace("'", "\\'").Replace("<", "&lt;").Replace("\n", " "); }
+    internal static string n(double d) { return d.ToString(CultureInfo.InvariantCulture); }
+}
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    HttpServletResponse response = Jsp.Response(ViewContext.HttpContext);
+    HttpSession session = request.getSession();
+    JspWriter jspOut = new JspWriter(Output);
+ try{
+    string lien = (string) session.getValue("lien");
+    string idCommune = request.getParameter("id_commune") ?? "";
+    string idFocus = request.getParameter("id") ?? "";
+    Commune[] communes = (Commune[]) CGenUtil.rechercher(new Commune(), null, null, " order by nom");
+    LogementLib[] logements = (LogementLib[]) CGenUtil.rechercher(new LogementLib(), null, null,
+            (idCommune.isEmpty() ? "" : " and id_commune = '" + idCommune.Replace("'", "''") + "'") + " order by nom_commune, nom_fokontany");
+    int places = 0;
+    foreach (LogementLib l in logements) if (l.getLatitude() != 0 || l.getLongitude() != 0) places++;
+
+jspOut.write("<link rel=\"stylesheet\" href=\"https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css\">\n");
+jspOut.write("<script src=\"https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js\"></script>\n");
+jspOut.write("<div class=\"content-wrapper\">\n");
+jspOut.write("<section class=\"content-header\"><h1>Carte des logements</h1></section>\n");
+jspOut.write("<section class=\"content\">\n");
+jspOut.write("<form method=\"get\" action=\"");
+jspOut.print(lien);
+jspOut.write("\" class=\"form-inline\" style=\"margin-bottom:10px\">\n");
+jspOut.write("  <input type=\"hidden\" name=\"but\" value=\"commune/logement-carte.jsp\">\n");
+jspOut.write("  <select name=\"id_commune\" class=\"form-control\"><option value=\"\">Toutes les communes</option>");
+    foreach (Commune c in communes) jspOut.print("<option value=\"" + c.getId() + "\"" + (c.getId() == idCommune ? " selected" : "") + ">" + c.getNom() + "</option>");
+jspOut.write("</select>\n  <button class=\"btn btn-primary\" type=\"submit\">Afficher</button>\n");
+jspOut.write("  <span style=\"margin-left:12px\">");
+jspOut.print(places + " logement(s) plac&eacute;(s) sur " + logements.Length);
+jspOut.write("</span>\n</form>\n");
+jspOut.write("<div id=\"carte\" style=\"width:100%;height:600px;border:1px solid #ccc\"></div>\n");
+jspOut.write("</section>\n</div>\n");
+jspOut.write("<script>\n");
+jspOut.write("(function(){\n");
+jspOut.write("  if (typeof L === 'undefined') { document.getElementById('carte').innerHTML = '<p style=\"padding:20px\">Carte indisponible : la biblioth&egrave;que Leaflet n a pas pu &ecirc;tre charg&eacute;e (connexion Internet requise).</p>'; return; }\n");
+jspOut.write("  var carte = L.map('carte').setView([-18.91, 47.52], 11);\n");
+jspOut.write("  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 19, attribution: '&copy; OpenStreetMap'}).addTo(carte);\n");
+jspOut.write("  var points = [], focus = null;\n");
+    foreach (LogementLib l in logements) {
+        if (l.getLatitude() == 0 && l.getLongitude() == 0) continue;
+        string popup = "<b>" + js(l.getAdresse()) + "</b><br>" + js(l.getNom_fokontany()) + " - " + js(l.getNom_commune())
+                + "<br>" + l.getNb_personne() + " habitant(s)<br><a href=\"" + lien + "?but=commune/logement-fiche.jsp&id=" + l.getId() + "\">Fiche du logement</a>";
+jspOut.write("  (function(){ var m = L.marker([");
+jspOut.print(n(l.getLatitude()) + ", " + n(l.getLongitude()));
+jspOut.write("]).addTo(carte).bindPopup('");
+jspOut.print(popup);
+jspOut.write("'); points.push(m.getLatLng());");
+        if (l.getId() == idFocus) jspOut.write(" focus = m;");
+jspOut.write(" })();\n");
+    }
+jspOut.write("  if (focus) { carte.setView(focus.getLatLng(), 17); focus.openPopup(); }\n");
+jspOut.write("  else if (points.length > 0) { carte.fitBounds(L.latLngBounds(points), {padding: [30, 30], maxZoom: 16}); }\n");
+jspOut.write("})();\n");
+jspOut.write("</script>\n");
+ } catch (Exception e) {
+  e.printStackTrace();
+jspOut.write("<script language=\"JavaScript\"> alert('");
+jspOut.print(e.getMessage());
+jspOut.write("');\n    history.back();\n</script>\n");
+ }
+}

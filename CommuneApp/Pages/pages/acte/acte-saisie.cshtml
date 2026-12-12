@@ -1,0 +1,217 @@
+@* Saisie d'un acte (&id_type_acte=... ou &code=NAISSANCE...) : PageInsert du framework, postee a acte/apres-acte.jsp (acte=creer).
+   - formulaire de l'acte (ActeCivil) : titulaire (filtre selon le type), demandeur, date ; la commune n'est PAS saisie (deduite par le type)
+   - formulaire du detail du type (TYPE_ACTE.CLASSE_DETAIL)
+   - formulaire de la personne creee, pour les actes qui creent leur titulaire (naissance, arrivee)
+   Ordre : detail avant personne (date_naissance du detail = premiere valeur postee). Prerempli : id_titulaire, id_pere,
+   id_mere, id_conjoint, id_logement_arrivee. *@
+@using System
+@using System.Collections.Generic
+@using global::JavaCompat
+@using global::affichage
+@using global::user
+@using PageInsert = global::affichage.PageInsert
+@using Formulaire = global::affichage.Formulaire
+@using Liste = global::affichage.Liste
+@using UserEJB = global::user.UserEJB
+@using Utilitaire = global::utilitaire.Utilitaire
+@using ActeCivil = global::acte.ActeCivil
+@using ActeDetail = global::acte.ActeDetail
+@using ActeCin = global::acte.ActeCin
+@using ActeMariage = global::acte.ActeMariage
+@using ActeDemenagement = global::acte.ActeDemenagement
+@using TypeActe = global::acte.TypeActe
+@using Personne = global::personne.Personne
+@using PersonneLib = global::personne.PersonneLib
+@using LogementLib = global::logement.LogementLib
+@using global::CinemaApp.Web
+@functions {
+    internal static void cacher(Formulaire f, params string[] noms) {
+        foreach (string nom in noms) if (f.getChamp(nom) != null) f.getChamp(nom).setVisible(false);
+    }
+
+    // champs du formulaire de detail : listes deroulantes, libelles, champs calcules caches
+    internal static void configurerDetail(Formulaire f) {
+        List<Liste> listes = new List<Liste>();
+        // pas d'order by dans le filtre d'une Liste : le framework ajoute le sien
+        // parents facultatifs (inconnu, absent) ; un parent decede reste proposable (enfant posthume, mere decedee a la naissance)
+        if (f.getChamp("id_pere") != null) { Liste lp = new Liste("id_pere", new PersonneLib(), "nom_complet", "id", " and sexe = 'M'"); lp.setEstVide(true); listes.Add(lp); }
+        if (f.getChamp("id_mere") != null) { Liste lm = new Liste("id_mere", new PersonneLib(), "nom_complet", "id", " and sexe = 'F'"); lm.setEstVide(true); listes.Add(lm); }
+        if (f.getChamp("id_conjoint") != null) listes.Add(new Liste("id_conjoint", new PersonneLib(), "nom_complet", "id", " and date_deces is null"));
+        if (f.getChamp("id_logement_arrivee") != null) {
+            Liste l = new Liste("id_logement_arrivee", new LogementLib(), "libelle_complet", "id");
+            l.setEstVide(f.getChamp("commune_destination") != null);   // demenagement externe : vide = hors registre
+            listes.Add(l);
+        }
+        if (f.getChamp("nature") != null) listes.Add(new Liste("nature", new string[] { "Premi&egrave;re demande", "Duplicata", "Renouvellement" }, ActeCin.NATURES));
+        if (f.getChamp("epoux_rejoint") != null) {
+            listes.Add(new Liste("epoux_rejoint", new string[] { "Le conjoint rejoint le titulaire (foyer = logement du titulaire)", "Le titulaire rejoint le conjoint (foyer = logement du conjoint)" },
+                    new string[] { ActeMariage.CONJOINT, ActeMariage.TITULAIRE }));
+        }
+        if (listes.Count > 0) f.changerEnChamp(listes.ToArray());
+
+        string[][] libelles = {
+            new string[] { "date_naissance", "Date de naissance" }, new string[] { "heure_naissance", "Heure (HH:MM)" },
+            new string[] { "lieu_naissance", "Lieu de naissance" }, new string[] { "id_pere", "P&egrave;re (facultatif)" }, new string[] { "id_mere", "M&egrave;re (facultatif)" },
+            new string[] { "id_conjoint", "Conjoint(e)" }, new string[] { "date_celebration", "Date de c&eacute;l&eacute;bration (mariage civil : le jour de l'acte ; ant&eacute;rieure = mariage traditionnel enregistr&eacute;)" },
+            new string[] { "lieu_celebration", "Lieu de c&eacute;l&eacute;bration" }, new string[] { "epoux_rejoint", "Qui rejoint l'autre ?" }, new string[] { "regime_matrimonial", "R&eacute;gime matrimonial" },
+            new string[] { "date_deces", "Date du d&eacute;c&egrave;s" }, new string[] { "heure_deces", "Heure (HH:MM)" },
+            new string[] { "lieu_deces", "Lieu du d&eacute;c&egrave;s" }, new string[] { "cause_deces", "Cause" },
+            new string[] { "date_decision", "Date de la d&eacute;cision" }, new string[] { "juridiction", "Juridiction" },
+            new string[] { "reference_decision", "R&eacute;f&eacute;rence du jugement" },
+            new string[] { "date_debut", "R&eacute;side depuis le (vide = date d'arriv&eacute;e connue)" }, new string[] { "motif", "Motif de la demande" },
+            new string[] { "objet_certification", "Objet (document, signature)" }, new string[] { "reference_document", "R&eacute;f&eacute;rence du document" },
+            new string[] { "nombre_pages", "Nombre de pages" },
+            new string[] { "id_logement_arrivee", "Logement d'arriv&eacute;e" },
+            new string[] { "commune_destination", "Commune de destination (si hors registre)" }, new string[] { "adresse_destination", "Adresse de destination" },
+            new string[] { "date_demenagement", "Date du d&eacute;m&eacute;nagement" },
+            new string[] { "commune_provenance", "Commune de provenance" }, new string[] { "adresse_provenance", "Adresse de provenance" },
+            new string[] { "date_arrivee", "Date d'arriv&eacute;e" },
+            new string[] { "nature", "Nature de la demande" }, new string[] { "numero_cin", "Num&eacute;ro de CIN attribu&eacute; (12 chiffres, optionnel)" },
+        };
+        foreach (string[] l in libelles) if (f.getChamp(l[0]) != null) f.getChamp(l[0]).setLibelle(l[1]);
+        // calcules a partir des personnes (logement actuel, foyer du mariage)
+        cacher(f, "id_acte", "id_logement", "id_logement_depart", "id_logement_foyer");
+    }
+
+    internal static void preremplir(Formulaire f, HttpServletRequest request, params string[] noms) {
+        foreach (string nom in noms) {
+            string v = request.getParameter(nom);
+            if (v != null && !v.isEmpty() && f.getChamp(nom) != null) f.getChamp(nom).setDefaut(v);
+        }
+    }
+}
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    HttpServletResponse response = Jsp.Response(ViewContext.HttpContext);
+    HttpSession session = request.getSession();
+    JspWriter jspOut = new JspWriter(Output);
+ try{
+    UserEJB u = (user.UserEJB) session.getValue("u");
+    string lien = (string) session.getValue("lien");
+    string idType = request.getParameter("id_type_acte");
+    TypeActe type = idType == null || idType.isEmpty() ? TypeActe.chargerParCode(request.getParameter("code"), null) : TypeActe.charger(idType, null);
+    ActeDetail modele = type.creerDetail();
+    bool creePersonne = modele != null && modele.creeTitulaire();
+    bool naissance = "NAISSANCE".Equals(type.getCode());
+    bool demenagement = ActeDemenagement.estDemenagement(type.getCode());   // interne / externe detecte a la creation
+
+    // ---- formulaire de l'acte ----
+    PageInsert pi = new PageInsert(new ActeCivil(), request, u);
+    pi.setLien(lien);
+    Liste demandeur = new Liste("id_demandeur", new PersonneLib(), "nom_complet", "id", ActeCivil.filtreDemandeur());   // vivants et majeurs
+    demandeur.setEstVide(true);
+    if (creePersonne) {
+        pi.getFormu().changerEnChamp(new Liste[] { demandeur });
+        cacher(pi.getFormu(), "id_titulaire");
+    } else {
+        pi.getFormu().changerEnChamp(new Liste[] { new Liste("id_titulaire", new PersonneLib(), "nom_complet", "id", ActeCivil.filtreTitulaire(type)), demandeur });
+        pi.getFormu().getChamp("id_titulaire").setLibelle("Titulaire (personne &agrave; qui appartient l'acte)");
+        preremplir(pi.getFormu(), request, "id_titulaire");
+    }
+    pi.getFormu().getChamp("id_demandeur").setLibelle(naissance ? "D&eacute;clarant (vide = le p&egrave;re, sinon la m&egrave;re)" : "Demandeur (personne majeure qui prend et paie l'acte ; vide = le titulaire)");
+    pi.getFormu().getChamp("date_acte").setLibelle("Date de l'acte");
+    pi.getFormu().getChamp("date_acte").setDefaut(Utilitaire.datetostring(Utilitaire.dateDuJourSql()));
+    pi.getFormu().getChamp("observation").setLibelle("Observation");
+    pi.getFormu().getChamp("id_type_acte").setDefaut(type.getId());
+    cacher(pi.getFormu(), "id", "numero_acte", "annee_registre", "id_type_acte", "id_commune", "id_acte_lie", "id_acte_principal", "id_fokontany", "montant", "etat", "iduser");
+    pi.getFormu().setOrdre(creePersonne ? new string[]{"id_demandeur","date_acte","observation"} : new string[]{"id_titulaire","id_demandeur","date_acte","observation"});
+    pi.preparerDataFormu();
+    pi.getFormu().makeHtmlInsertTabIndex();
+
+    // ---- formulaire du detail ----
+    PageInsert pd = null;
+    if (modele != null) {
+        pd = new PageInsert(modele, request, u);
+        configurerDetail(pd.getFormu());
+        if (demenagement) {
+            pd.getFormu().getChamp("id_logement_arrivee").setLibelle("Logement d'arriv&eacute;e (vide = d&eacute;part vers une commune hors registre)");
+            pd.getFormu().getChamp("commune_destination").setLibelle("Commune de destination (seulement si hors registre)");
+            pd.getFormu().getChamp("adresse_destination").setLibelle("Adresse de destination (seulement si hors registre)");
+        }
+        preremplir(pd.getFormu(), request, "id_pere", "id_mere", "id_conjoint", "id_logement_arrivee");
+        pd.preparerDataFormu();
+        pd.getFormu().makeHtmlInsertTabIndex();
+    }
+
+    // ---- formulaire de la personne creee par l'acte ----
+    PageInsert pp = null;
+    if (creePersonne) {
+        pp = new PageInsert(new Personne(), request, u);
+        pp.getFormu().changerEnChamp(new Liste[] { new Liste("sexe", new string[]{"Masculin", "F&eacute;minin"}, new string[]{"M", "F"}) });
+        string[] visibles = modele.champsNouvellePersonne();
+        foreach (Champ ch in pp.getFormu().getListeChamp()) {
+            if (Array.IndexOf(visibles, ch.getNom().ToLower()) < 0) ch.setVisible(false);
+        }
+        string[][] lib = { new string[]{"nom","Nom"}, new string[]{"prenom","Pr&eacute;nom"}, new string[]{"sexe","Sexe"},
+            new string[]{"date_naissance","Date de naissance"}, new string[]{"lieu_naissance","Lieu de naissance"},
+            new string[]{"numero_cin","Num&eacute;ro CIN (12 chiffres)"}, new string[]{"nationalite","Nationalit&eacute;"},
+            new string[]{"profession","Profession"}, new string[]{"telephone","T&eacute;l&eacute;phone"} };
+        foreach (string[] l in lib) if (pp.getFormu().getChamp(l[0]) != null) pp.getFormu().getChamp(l[0]).setLibelle(l[1]);
+        pp.getFormu().setOrdre(visibles);
+        pp.preparerDataFormu();
+        pp.getFormu().makeHtmlInsertTabIndex();
+    }
+
+    // sections dans l'ordre d'affichage (seule la derniere garde son bouton Enregistrer)
+    List<string[]> sections = new List<string[]>();
+    if (creePersonne) {
+        sections.Add(new string[] { naissance ? "Naissance" : "Arriv&eacute;e", pd.getFormu().getHtmlInsert() });
+        sections.Add(new string[] { naissance ? "Enfant (nouvelle personne)" : "Personne qui arrive (nouvelle personne)", pp.getFormu().getHtmlInsert() });
+        sections.Add(new string[] { naissance ? "D&eacute;claration" : "Acte", pi.getFormu().getHtmlInsert() });
+    } else {
+        sections.Add(new string[] { "Acte", pi.getFormu().getHtmlInsert() });
+        if (pd != null) sections.Add(new string[] { "Informations sp&eacute;cifiques", pd.getFormu().getHtmlInsert() });
+    }
+jspOut.write("<style>.sans-bouton .box-footer{display:none}</style>\n");
+jspOut.write("<div class=\"content-wrapper\">\n");
+jspOut.write("    <h1><a href=\"");
+jspOut.print(lien + "?but=acte/acte-choix.jsp");
+jspOut.write("\"><i class=\"fa fa-angle-left\"></i></a> ");
+jspOut.print(demenagement ? "D&eacute;m&eacute;nagement" : type.getNom());
+jspOut.write("</h1>\n");
+    if (demenagement) {
+        TypeActe tInt = TypeActe.chargerParCode(ActeDemenagement.INTERNE, null), tExt = TypeActe.chargerParCode(ActeDemenagement.EXTERNE, null);
+jspOut.write("    <div class=\"alert alert-info\">Le type est <b>d&eacute;termin&eacute; automatiquement</b> d'apr&egrave;s le logement d'arriv&eacute;e : ");
+jspOut.print("<b>" + tInt.getNom() + "</b> (" + Utilitaire.formaterAr(tInt.getPrix()) + " Ar) si le logement est dans la m&ecirc;me commune (changement de fokontany ou de logement), ");
+jspOut.print("<b>" + tExt.getNom() + "</b> (" + Utilitaire.formaterAr(tExt.getPrix()) + " Ar) s'il est dans une autre commune ou hors registre. Pay&eacute; &agrave; la validation de l'acte.");
+    } else {
+jspOut.write("    <div class=\"alert alert-info\">Prix : <b>");
+jspOut.print(Utilitaire.formaterAr(type.getPrix()) + " Ar");
+jspOut.write("</b> &mdash; pay&eacute; &agrave; la validation de l'acte. ");
+jspOut.print(Utilitaire.champNull(type.getDescription()));
+    }
+    if ("MARIAGE".Equals(type.getCode())) {
+        TypeActe dInt = TypeActe.chargerParCode("DEMENAGEMENT_INTERNE", null), dExt = TypeActe.chargerParCode("DEMENAGEMENT_EXTERNE", null);
+jspOut.write("<br>Si l'&eacute;poux qui rejoint l'autre habite un autre logement, son d&eacute;m&eacute;nagement est cr&eacute;&eacute; avec le mariage et pay&eacute; avec lui : <b>+ ");
+jspOut.print(Utilitaire.formaterAr(dInt.getPrix()) + " Ar</b> (" + dInt.getNom() + ", m&ecirc;me commune) ou <b>+ " + Utilitaire.formaterAr(dExt.getPrix()) + " Ar</b> (" + dExt.getNom() + ", autre commune).");
+jspOut.write("<br>Le demandeur est l'un des deux &eacute;poux (pas de tiers).");
+    }
+    if ("NAISSANCE".Equals(type.getCode())) {
+jspOut.write("<br>P&egrave;re et m&egrave;re facultatifs (parent inconnu, absent ou d&eacute;c&eacute;d&eacute;) ; s'ils sont d&eacute;clar&eacute;s tous les deux, ils doivent &ecirc;tre mari&eacute;s. Sans parent, le d&eacute;clarant est obligatoire et l'enfant est install&eacute; dans son logement.");
+    }
+jspOut.write("<br>La commune qui d&eacute;livre l'acte est d&eacute;termin&eacute;e automatiquement (r&eacute;sidence des personnes concern&eacute;es).</div>\n");
+jspOut.write("    <form action=\"");
+jspOut.print(lien);
+jspOut.write("?but=acte/apres-acte.jsp\" method=\"post\" name=\"ACTE_CIVIL\" id=\"ACTE_CIVIL\">\n");
+jspOut.write("        <input name=\"acte\" type=\"hidden\" value=\"creer\">\n");
+jspOut.write("        <input name=\"id_type_acte\" type=\"hidden\" value=\"");
+jspOut.print(type.getId());
+jspOut.write("\">\n");
+    for (int i = 0; i < sections.Count; i++) {
+jspOut.write("        <h4>");
+jspOut.print(sections[i][0]);
+jspOut.write("</h4>\n");
+        if (i < sections.Count - 1) jspOut.write("        <div class=\"sans-bouton\">\n");
+        jspOut.println(sections[i][1]);
+        if (i < sections.Count - 1) jspOut.write("        </div>\n");
+    }
+    jspOut.println(pi.getHtmlAddOnPopup());
+jspOut.write("    </form>\n");
+jspOut.write("</div>\n");
+ } catch (Exception e) {
+  e.printStackTrace();
+jspOut.write("<script language=\"JavaScript\"> alert('");
+jspOut.print(e.getMessage());
+jspOut.write("');\n    history.back();\n</script>\n");
+ }
+}

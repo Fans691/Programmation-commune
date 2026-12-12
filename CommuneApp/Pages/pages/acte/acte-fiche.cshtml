@@ -1,0 +1,170 @@
+@* Fiche d'un acte (structure APJ, cf. Cinema vente/vente-arbiochem-fiche) :
+   box-fiche avec PageConsulte (vue ACTE_CIVIL_LIB) + box-footer (valider = encaisser, annuler, supprimer : apresTarif.jsp),
+   onglets inclus depuis acte/inc/ : informations et participants, suivi (mentions, actes lies, mouvements), document imprimable. *@
+@using System
+@using System.Collections.Generic
+@using global::JavaCompat
+@using global::affichage
+@using global::user
+@using UserEJB = global::user.UserEJB
+@using PageConsulte = global::affichage.PageConsulte
+@using Utilitaire = global::utilitaire.Utilitaire
+@using ActeCivilLib = global::acte.ActeCivilLib
+@using ActeCivil = global::acte.ActeCivil
+@using UtilDB = global::utilitaire.UtilDB
+@using global::CinemaApp.Web
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    HttpServletResponse response = Jsp.Response(ViewContext.HttpContext);
+    HttpSession session = request.getSession();
+    JspWriter jspOut = new JspWriter(Output);
+ try{
+    UserEJB u = (user.UserEJB)session.getValue("u");
+    string lien = (string) session.getValue("lien");
+    string pageActuel = "acte/acte-fiche.jsp";
+    string classe = "acte.ActeCivil";
+
+    PageConsulte pc = new PageConsulte(new ActeCivilLib(), request, u);
+    ActeCivilLib a = (ActeCivilLib) pc.getBase();
+    string id = a.getTuppleID();
+    if (id == null || id.isEmpty()) throw new Exception("Acte introuvable");
+    pc.setTitre(a.getNom_type() + " n&deg; " + a.getNumero_registre());
+    pc.getChampByName("id").setLibelle("Id");
+    pc.getChampByName("numero_registre").setLibelle("N&deg; au registre");
+    pc.getChampByName("nom_type").setLibelle("Type d'acte");
+    pc.getChampByName("nom_titulaire").setLibelle("Titulaire");
+    pc.getChampByName("nom_demandeur").setLibelle("Demandeur");
+    pc.getChampByName("nom_commune").setLibelle("Commune");
+    pc.getChampByName("date_acte").setLibelle("Date de l'acte");
+    pc.getChampByName("montant").setLibelle("Montant (Ar)");
+    pc.getChampByName("etat_lib").setLibelle("&Eacute;tat");
+    pc.getChampByName("observation").setLibelle("Observation");
+    pc.getChampByName("id_acte_lie").setLibelle("Acte li&eacute;");
+    if (pc.getChampByName("nom_fokontany") != null) pc.getChampByName("nom_fokontany").setLibelle("Fokontany");
+    foreach (string cache in new string[] { "numero_acte", "annee_registre", "id_type_acte", "id_commune", "id_fokontany", "id_titulaire", "id_demandeur", "etat", "iduser", "code_type" }) {
+        if (pc.getChampByName(cache) != null) pc.getChampByName(cache).setVisible(false);
+    }
+    if (a.getId_acte_lie() == null || a.getId_acte_lie().isEmpty()) pc.getChampByName("id_acte_lie").setVisible(false);
+    if (pc.getChampByName("id_acte_principal") != null) {
+        pc.getChampByName("id_acte_principal").setLibelle("Rattach&eacute; &agrave; l'acte");
+        if (a.getId_acte_principal() == null || a.getId_acte_principal().isEmpty()) pc.getChampByName("id_acte_principal").setVisible(false);
+    }
+    // acte rattache (paye avec son acte principal) / actes rattaches a celui-ci
+    bool rattache = a.getId_acte_principal() != null && !a.getId_acte_principal().isEmpty();
+    ActeCivil principal = null;
+    ActeCivil[] rattaches;
+    double total;
+    Connection cx = new UtilDB().GetConn();
+    try {
+        if (rattache) principal = ActeCivil.charger(a.getId_acte_principal(), cx);
+        rattaches = a.actesRattaches(cx);
+        total = a.montantTotal(cx);
+    } finally { cx.close(); }
+    if (a.getObservation() == null || a.getObservation().isEmpty()) pc.getChampByName("observation").setVisible(false);
+    bool cree = a.getEtat() == 1;
+
+    // onglets
+    Dictionary<string, string> map = new Dictionary<string, string>();
+    map.put("acte-informations", "");
+    map.put("acte-suivi", "");
+    map.put("acte-document", "");
+    string tab = request.getParameter("tab");
+    if (tab == null || !map.ContainsKey(tab)) tab = "acte-informations";
+    map.put(tab, "active");
+    tab = "inc/" + tab + ".jsp";
+jspOut.write("<div class=\"content-wrapper\">\n");
+jspOut.write("    <h1 class=\"box-title\"><a href=\"");
+jspOut.print(lien + "?but=acte/acte-liste.jsp");
+jspOut.write("\"><i class=\"fa fa-angle-left\"></i></a>");
+jspOut.print(pc.getTitre());
+jspOut.write("</h1>\n");
+jspOut.write("    <div class=\"row m-0\">\n");
+jspOut.write("        <div class=\"col-md-12 mb-5\">\n");
+jspOut.write("            <div class=\"box-fiche\">\n");
+jspOut.write("                <div class=\"box\">\n");
+jspOut.write("                    <div class=\"box-body\">\n");
+    if (rattache) {
+jspOut.write("                        <div class=\"alert alert-info\">Acte rattach&eacute; &agrave; l'acte <a href=\"");
+jspOut.print(lien + "?but=" + pageActuel + "&id=" + principal.getId());
+jspOut.write("\"><b>");
+jspOut.print(principal.getId() + " (n&deg; " + principal.getNumeroRegistre() + ")");
+jspOut.write("</b></a> : il est pay&eacute;, valid&eacute;, annul&eacute; ou supprim&eacute; avec lui.</div>\n");
+    } else if (cree) {
+jspOut.write("                        <div class=\"alert alert-warning\">Acte non pay&eacute; : <b>");
+jspOut.print(Utilitaire.formaterAr(total) + " Ar");
+jspOut.write("</b> &agrave; encaisser");
+        if (rattaches.Length > 0) {
+            jspOut.print(" (" + a.getNom_type() + " " + Utilitaire.formaterAr(a.getMontant()) + " Ar");
+            foreach (ActeCivil r in rattaches) {
+                jspOut.print(" + <a href=\"" + lien + "?but=" + pageActuel + "&id=" + r.getId() + "\">" + r.getTypeActe(null).getNom() + " " + r.getId() + "</a> " + Utilitaire.formaterAr(r.getMontant()) + " Ar");
+            }
+            jspOut.print(")");
+        }
+jspOut.write(". Les effets (mouvements, mentions) sont appliqu&eacute;s &agrave; la validation.</div>\n");
+    } else if (rattaches.Length > 0) {
+jspOut.write("                        <div class=\"alert alert-info\">Pay&eacute; avec cet acte : ");
+        foreach (ActeCivil r in rattaches) {
+            jspOut.print("<a href=\"" + lien + "?but=" + pageActuel + "&id=" + r.getId() + "\">" + r.getTypeActe(null).getNom() + " " + r.getId() + "</a> (" + Utilitaire.formaterAr(r.getMontant()) + " Ar) ");
+        }
+jspOut.write("&mdash; total encaiss&eacute; ");
+jspOut.print(Utilitaire.formaterAr(total) + " Ar");
+jspOut.write(".</div>\n");
+    }
+    jspOut.println(pc.getHtml());
+jspOut.write("                        <div class=\"box-footer\">\n");
+    if (cree && !rattache) {
+jspOut.write("                            <a class=\"btn btn-primary pull-right\" style=\"margin-left:10px\" href=\"");
+jspOut.print(lien + "?but=apresTarif.jsp&acte=valider&classe=" + classe + "&id=" + id + "&bute=" + pageActuel);
+jspOut.write("\" onclick=\"return confirm('Encaisser ");
+jspOut.print(Utilitaire.formaterAr(total) + " Ar");
+jspOut.write(" et valider cet acte ? Il ne sera plus modifiable.');\">Valider (encaisser)</a>\n");
+jspOut.write("                            <a class=\"btn btn-secondary pull-right\" style=\"margin-left:10px\" href=\"");
+jspOut.print(lien + "?but=apresTarif.jsp&acte=annuler&classe=" + classe + "&id=" + id + "&bute=" + pageActuel);
+jspOut.write("\" onclick=\"return confirm('Annuler cet acte ?');\">Annuler</a>\n");
+    }
+jspOut.write("                            <a class=\"btn btn-secondary pull-right\" style=\"margin-left:10px\" href=\"");
+jspOut.print(lien + "?but=" + pageActuel + "&id=" + id + "&tab=acte-document");
+jspOut.write("\">Imprimer</a>\n");
+jspOut.write("                            <a class=\"btn btn-secondary pull-right\" href=\"");
+jspOut.print(lien + "?but=commune/personne-fiche.jsp&id=" + a.getId_titulaire());
+jspOut.write("\">Fiche du titulaire</a>\n");
+    if (cree && !rattache) {
+jspOut.write("                            <a class=\"pull-left btn btn-danger\" href=\"");
+jspOut.print(lien + "?but=apresTarif.jsp&acte=delete&classe=" + classe + "&id=" + id + "&bute=acte/acte-liste.jsp");
+jspOut.write("\" onclick=\"return confirm('Supprimer cet acte ?');\">Supprimer</a>\n");
+    }
+jspOut.write("                        </div>\n");
+jspOut.write("                    </div>\n");
+jspOut.write("                </div>\n");
+jspOut.write("            </div>\n");
+jspOut.write("        </div>\n");
+jspOut.write("    </div>\n");
+jspOut.write("    <div class=\"row m-0\">\n");
+jspOut.write("        <div class=\"col-md-12\">\n");
+jspOut.write("            <div class=\"nav-tabs-custom\">\n");
+jspOut.write("                <ul class=\"nav nav-tabs\">\n");
+    string[][] onglets = { new string[] { "acte-informations", "Informations et participants" }, new string[] { "acte-suivi", "Mentions et mouvements" }, new string[] { "acte-document", "Document (impression)" } };
+    foreach (string[] og in onglets) {
+jspOut.write("                    <li class=\"");
+jspOut.print(map.get(og[0]));
+jspOut.write("\"><a href=\"");
+jspOut.print(lien + "?but=" + pageActuel + "&id=" + id + "&tab=" + og[0]);
+jspOut.write("\">");
+jspOut.print(og[1]);
+jspOut.write("</a></li>\n");
+    }
+jspOut.write("                </ul>\n");
+jspOut.write("                <div class=\"tab-content\">\n");
+JspInclude.inclure(Html, request, jspOut, pageActuel, tab, "idmere", JString.valueOf(id));
+jspOut.write("                </div>\n");
+jspOut.write("            </div>\n");
+jspOut.write("        </div>\n");
+jspOut.write("    </div>\n");
+jspOut.write("</div>\n");
+ } catch (Exception e) {
+  e.printStackTrace();
+jspOut.write("<script language=\"JavaScript\"> alert('");
+jspOut.print(e.getMessage());
+jspOut.write("');\n    history.back();\n</script>\n");
+ }
+}

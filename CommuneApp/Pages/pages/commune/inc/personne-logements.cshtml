@@ -1,0 +1,46 @@
+@* Onglet de la fiche personne : historique des logements (vue HABITATION_LIB, deduite des mouvements),
+   PageRecherche du framework. Parametre : idmere = id de la personne (JspInclude). *@
+@using System
+@using global::JavaCompat
+@using global::affichage
+@using PageRecherche = global::affichage.PageRecherche
+@using HabitationLib = global::personne.HabitationLib
+@using global::CinemaApp.Web
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    HttpServletResponse response = Jsp.Response(ViewContext.HttpContext);
+    HttpSession session = request.getSession();
+    JspWriter jspOut = new JspWriter(Output);
+    try {
+        string idPersonne = (request.getParameter("idmere") ?? "").Replace("'", "''");
+        HabitationLib t = new HabitationLib();
+        string[] listeCrt = {};
+        string[] listeInt = {};
+        string[] libEntete = {"adresse_logement", "nom_fokontany", "nom_commune", "date_debut", "date_fin", "motif_entree", "situation"};
+        PageRecherche pr = new PageRecherche(t, request, listeCrt, listeInt, 3, libEntete, libEntete.Length);
+        pr.setUtilisateur((user.UserEJB) session.getValue("u"));
+        pr.setLien((string) session.getValue("lien"));
+        pr.setAWhere(" and id_personne = '" + idPersonne + "'");
+        pr.setOrdre(" order by date_debut nulls first, id");
+        pr.setNpp(50);
+        pr.creerObjetPage(libEntete, null);
+        pr.getTableau().setLien(new string[]{pr.getLien() + "?but=commune/logement-fiche.jsp"});
+        pr.getTableau().setColonneLien(new string[]{"adresse_logement"});
+        pr.getTableau().setAttLien(new string[]{"id"});
+        pr.getTableau().setValeurLien(new string[]{"id_logement"});
+        pr.getTableau().setLibelleAffiche(new string[]{"Logement", "Fokontany", "Commune", "Du", "Au", "Entr&eacute;e (mouvement)", "Situation"});
+jspOut.write("<div class=\"box-body\">\n");
+        if (pr.getTableau().getHtml() != null) {
+            jspOut.println(pr.getTableau().getHtml());
+            jspOut.write("<p class=\"help-block\">D&eacute;duit des mouvements (naissance, arriv&eacute;e, d&eacute;m&eacute;nagements, d&eacute;c&egrave;s). &laquo; Du &raquo; vide : logement occup&eacute; avant la tenue du registre.</p>\n");
+        } else {
+jspOut.write("<center><h4>Aucun logement enregistr&eacute;</h4></center>");
+        }
+jspOut.write("</div>\n");
+    } catch (Exception e) {
+        e.printStackTrace();
+jspOut.write("<div class=\"box-body\"><div class=\"alert alert-danger\">");
+jspOut.print(e.getMessage());
+jspOut.write("</div></div>\n");
+    }
+}

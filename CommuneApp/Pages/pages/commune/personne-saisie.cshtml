@@ -1,0 +1,109 @@
+@* Modification (&acte=update) de l'identite d'une personne : PageInsert, enregistrement par apresTarif.jsp.
+   Une personne ne se CREE pas ici : seulement par un acte de naissance ou d'arrivee.
+   Le logement et la date de deces ne se modifient pas ici : seulement par les actes (demenagement, deces...). *@
+@using System
+@using global::JavaCompat
+@using global::affichage
+@using global::user
+@using PageInsert = global::affichage.PageInsert
+@using Liste = global::affichage.Liste
+@using UserEJB = global::user.UserEJB
+@using Utilitaire = global::utilitaire.Utilitaire
+@using Personne = global::personne.Personne
+@using PersonneLib = global::personne.PersonneLib
+@using CGenUtil = global::bean.CGenUtil
+@using global::CinemaApp.Web
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    HttpServletResponse response = Jsp.Response(ViewContext.HttpContext);
+    HttpSession session = request.getSession();
+    JspWriter jspOut = new JspWriter(Output);
+ try{
+    UserEJB u = (user.UserEJB) session.getValue("u");
+    string lien = (string) session.getValue("lien");
+    string acte = request.getParameter("acte");
+    bool modification = acte != null && acte.equalsIgnoreCase("update");
+    if (!modification) {
+jspOut.write("<div class=\"content-wrapper\"><h1>Nouvelle personne</h1>\n");
+jspOut.write("<div class=\"alert alert-info\">Une personne s'enregistre uniquement par un acte : <b>acte de naissance</b> (l'enfant est cr&eacute;&eacute;) ou <b>arriv&eacute;e dans la commune</b> (personne venue d'une commune hors registre).</div>\n");
+jspOut.write("<a class=\"btn btn-primary\" href=\"");
+jspOut.print(lien + "?but=acte/acte-saisie.jsp&code=NAISSANCE");
+jspOut.write("\">D&eacute;clarer une naissance</a> <a class=\"btn btn-primary\" href=\"");
+jspOut.print(lien + "?but=acte/acte-saisie.jsp&code=ARRIVEE");
+jspOut.write("\">Enregistrer une arriv&eacute;e</a></div>\n");
+        return;
+    }
+    string mapping = "personne.Personne";
+    string nomTable = "PERSONNE";
+    string apres = "commune/personne-fiche.jsp";
+
+    Personne o = new Personne();
+    PageInsert pi = new PageInsert(o, request, u);
+    pi.setLien(lien);
+    pi.setTitre("Modification d'une personne");
+
+    Liste[] listes = new Liste[1];
+    listes[0] = new Liste("sexe", new string[]{"Masculin", "F&eacute;minin", "Autre"}, new string[]{"M", "F", "AUTRE"});
+    pi.getFormu().changerEnChamp(listes);
+
+    pi.getFormu().getChamp("nom").setLibelle("Nom");
+    pi.getFormu().getChamp("prenom").setLibelle("Pr&eacute;nom");
+    pi.getFormu().getChamp("sexe").setLibelle("Sexe");
+    pi.getFormu().getChamp("date_naissance").setLibelle("Date de naissance");
+    pi.getFormu().getChamp("lieu_naissance").setLibelle("Lieu de naissance");
+    pi.getFormu().getChamp("numero_cin").setLibelle("Num&eacute;ro CIN (12 chiffres)");
+    pi.getFormu().getChamp("nationalite").setLibelle("Nationalit&eacute;");
+    pi.getFormu().getChamp("profession").setLibelle("Profession");
+    pi.getFormu().getChamp("telephone").setLibelle("T&eacute;l&eacute;phone");
+    pi.getFormu().getChamp("adresse").setLibelle("Adresse postale");
+    // changes uniquement par les actes : champs caches (valeur conservee)
+    pi.getFormu().getChamp("id_logement").setVisible(false);
+    pi.getFormu().getChamp("date_deces").setVisible(false);
+    pi.getFormu().setOrdre(new string[]{"nom","prenom","sexe","date_naissance","lieu_naissance","numero_cin",
+            "nationalite","profession","telephone","adresse"});
+
+    pi.preparerDataFormu();
+    pi.getFormu().makeHtmlInsertTabIndex();
+    PersonneLib[] actuelle = (PersonneLib[]) CGenUtil.rechercher(new PersonneLib(), null, null, " and id = '" + (request.getParameter("id") ?? "").Replace("'", "''") + "'");
+jspOut.write("<div class=\"content-wrapper\">\n");
+jspOut.write("    <h1>");
+jspOut.print(pi.getTitre());
+jspOut.write("</h1>\n");
+    if (actuelle.Length > 0) {
+jspOut.write("    <div class=\"alert alert-info\">Logement : <b>");
+jspOut.print(actuelle[0].getAdresse_logement() == null ? "aucun" : actuelle[0].getAdresse_logement() + " - " + actuelle[0].getNom_fokontany() + " (" + actuelle[0].getNom_commune() + ")");
+jspOut.write("</b>");
+        if (actuelle[0].getDate_deces() != null) jspOut.print(" &mdash; d&eacute;c&eacute;d&eacute;(e) le " + Utilitaire.datetostring(actuelle[0].getDate_deces()));
+jspOut.write("<br>Le logement change par un acte de d&eacute;m&eacute;nagement, le d&eacute;c&egrave;s par un acte de d&eacute;c&egrave;s.</div>\n");
+    }
+jspOut.write("    <form action=\"");
+jspOut.print(pi.getLien());
+jspOut.write("?but=apresTarif.jsp\" method=\"post\" name=\"");
+jspOut.print(nomTable);
+jspOut.write("\" id=\"");
+jspOut.print(nomTable);
+jspOut.write("\">\n");
+    jspOut.println(pi.getFormu().getHtmlInsert());
+    jspOut.println(pi.getHtmlAddOnPopup());
+jspOut.write("        <input name=\"acte\" type=\"hidden\" id=\"nature\" value=\"insert\">\n");
+jspOut.write("        <input name=\"bute\" type=\"hidden\" id=\"bute\" value=\"");
+jspOut.print(apres);
+jspOut.write("\">\n");
+jspOut.write("        <input name=\"classe\" type=\"hidden\" id=\"classe\" value=\"");
+jspOut.print(mapping);
+jspOut.write("\">\n");
+jspOut.write("        <input name=\"nomtable\" type=\"hidden\" id=\"nomtable\" value=\"");
+jspOut.print(nomTable);
+jspOut.write("\">\n");
+jspOut.write("    </form>\n");
+jspOut.write("</div>\n");
+ } catch (Exception e) {
+  e.printStackTrace();
+jspOut.write("\n");
+jspOut.write("<script language=\"JavaScript\"> alert('");
+jspOut.print(e.getMessage());
+jspOut.write("');\n");
+jspOut.write("    history.back();\n");
+jspOut.write("</script>\n");
+ }
+}

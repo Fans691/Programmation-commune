@@ -1,0 +1,66 @@
+@* Actions du module Actes (hors CRUD generique d'apresTarif.jsp) : toute la logique est dans les classes metier.
+   acte=creer               : ActeCivil.creer(acte, detail)  (formulaire acte/acte-saisie.jsp)
+   acte=ajouterParticipant  : ActePersonne (temoin, accompagnant...) via UserEJB.createObject
+   acte=retirerParticipant  : suppression d'un participant via UserEJB.deleteObject *@
+@using System
+@using global::JavaCompat
+@using global::affichage
+@using global::user
+@using PageInsert = global::affichage.PageInsert
+@using UserEJB = global::user.UserEJB
+@using CGenUtil = global::bean.CGenUtil
+@using ActeCivil = global::acte.ActeCivil
+@using ActeDetail = global::acte.ActeDetail
+@using ActePersonne = global::acte.ActePersonne
+@using TypeActe = global::acte.TypeActe
+@using Personne = global::personne.Personne
+@using global::CinemaApp.Web
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    HttpServletResponse response = Jsp.Response(ViewContext.HttpContext);
+    HttpSession session = request.getSession();
+    JspWriter jspOut = new JspWriter(Output);
+ try {
+    UserEJB u = (UserEJB) session.getAttribute("u");
+    string lien = (string) session.getAttribute("lien");
+    string acte = request.getParameter("acte");
+    string retour;
+
+    if ("creer".equalsIgnoreCase(acte)) {
+        TypeActe type = TypeActe.charger(request.getParameter("id_type_acte"), null);
+        ActeCivil a = (ActeCivil) new PageInsert(new ActeCivil(), request).getObjectAvecValeur();
+        a.setId_type_acte(type.getId());
+        ActeDetail d = type.creerDetail();
+        if (d != null) d = (ActeDetail) new PageInsert(d, request).getObjectAvecValeur();
+        // naissance, arrivee : la personne est creee par l'acte
+        Personne nouvelle = d != null && d.creeTitulaire() ? (Personne) new PageInsert(new Personne(), request).getObjectAvecValeur() : null;
+        ActeCivil cree = ActeCivil.creer(a, d, nouvelle, u.getUser().getTuppleID(), null);
+        retour = "acte/acte-fiche.jsp&id=" + cree.getId();
+    } else if ("ajouterParticipant".equalsIgnoreCase(acte)) {
+        ActePersonne ap = new ActePersonne();
+        ap.setId_acte(request.getParameter("id_acte"));
+        ap.setId_personne(request.getParameter("id_personne"));
+        ap.setId_role(request.getParameter("id_role"));
+        u.createObject(ap);
+        retour = "acte/acte-fiche.jsp&id=" + ap.getId_acte();
+    } else if ("retirerParticipant".equalsIgnoreCase(acte)) {
+        string idParticipant = request.getParameter("id");
+        if (idParticipant == null || idParticipant.isEmpty()) throw new Exception("Participant non renseigne");
+        ActePersonne ap = ((ActePersonne[]) CGenUtil.rechercher(new ActePersonne(), null, null, " and id = '" + idParticipant.Replace("'", "''") + "'"))[0];
+        u.deleteObject(ap);
+        retour = "acte/acte-fiche.jsp&id=" + ap.getId_acte();
+    } else {
+        throw new Exception("Action inconnue : " + acte);
+    }
+jspOut.write("<script language=\"JavaScript\">\n    document.location.replace(\"");
+jspOut.print(lien);
+jspOut.write("?but=");
+jspOut.print(retour);
+jspOut.write("\");\n</script>\n");
+ } catch (Exception e) {
+    e.printStackTrace();
+jspOut.write("<script language=\"JavaScript\">\n    alert(\"");
+jspOut.print(e.getMessage() == null ? "Erreur" : e.getMessage().Replace("\"", "'").Replace("\n", " "));
+jspOut.write("\");\n    history.back();\n</script>\n");
+ }
+}

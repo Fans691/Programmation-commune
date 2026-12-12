@@ -1,0 +1,82 @@
+@* Liste des personnes (vue PERSONNE_LIB) : PageRecherche du framework *@
+@using System
+@using global::JavaCompat
+@using global::affichage
+@using PageRecherche = global::affichage.PageRecherche
+@using PersonneLib = global::personne.PersonneLib
+@using global::CinemaApp.Web
+@{
+    HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
+    HttpServletResponse response = Jsp.Response(ViewContext.HttpContext);
+    HttpSession session = request.getSession();
+    JspWriter jspOut = new JspWriter(Output);
+ try{
+    PersonneLib o = new PersonneLib();
+    string[] listeCrt = {"nom","prenom","vie","sexe","numero_cin","situation_matrimoniale","nom_fokontany","nom_commune"};
+    // 7 colonnes (sans debordement) ; sexe, logement et commune : criteres de recherche et fiche de la personne
+    string[] libEntete = {"nom","prenom","vie","date_naissance","numero_cin","situation_matrimoniale","nom_fokontany"};
+    PageRecherche pr = new PageRecherche(o, request, listeCrt, null, 3, libEntete, libEntete.Length);
+    pr.setTitre("Liste des personnes");
+    pr.setUtilisateur((user.UserEJB) session.getValue("u"));
+    pr.setLien((string) session.getValue("lien"));
+    pr.setApres("commune/personne-liste.jsp");
+    // listes deroulantes des criteres ; « Tous » (valeur vide) en premier ; valeurs = celles de la vue PERSONNE_LIB
+    Liste lVie = new Liste("vie", new string[] { "Tous", "Vivant", "D&eacute;c&eacute;d&eacute;" }, new string[] { "", "Vivant", "Decede" });
+    Liste lSexe = new Liste("sexe", new string[] { "Tous", "Masculin", "F&eacute;minin" }, new string[] { "", "M", "F" });
+    Liste lSituation = new Liste("situation_matrimoniale",
+            new string[] { "Toutes", "C&eacute;libataire", "Mari&eacute;(e)", "Divorc&eacute;(e)", "Veuf", "Veuve" },
+            new string[] { "", "Celibataire", "Marie", "Divorce", "Veuf", "Veuve" });   // filtre en LIKE : « Marie » couvre Marie et Mariee
+    pr.getFormu().changerEnChamp(new Liste[] { lVie, lSexe, lSituation });
+    pr.getFormu().getChamp("vie").setLibelle("Statut (vivant / d&eacute;c&eacute;d&eacute;)");
+    pr.getFormu().getChamp("sexe").setLibelle("Sexe");
+    pr.getFormu().getChamp("nom").setLibelle("Nom");
+    pr.getFormu().getChamp("prenom").setLibelle("Pr&eacute;nom");
+    pr.getFormu().getChamp("numero_cin").setLibelle("CIN");
+    pr.getFormu().getChamp("nom_fokontany").setLibelle("Fokontany");
+    pr.getFormu().getChamp("nom_commune").setLibelle("Commune");
+    pr.getFormu().getChamp("situation_matrimoniale").setLibelle("Situation matrimoniale");
+    pr.creerObjetPage(libEntete, null);
+
+    pr.getTableau().setLien(new string[]{pr.getLien() + "?but=commune/personne-fiche.jsp"});
+    pr.getTableau().setColonneLien(new string[]{"nom"});
+    pr.getTableau().setAttLien(new string[]{"id"});
+    pr.getTableau().setValeurLien(new string[]{"id"});
+    pr.getTableau().setLibelleAffiche(new string[]{"Nom","Pr&eacute;nom","Statut","Naissance","CIN","Situation","Fokontany"});
+jspOut.write("\n");
+jspOut.write("<div class=\"content-wrapper\">\n");
+jspOut.write("    <section class=\"content-header\">\n");
+jspOut.write("        <h1>");
+jspOut.print(pr.getTitre());
+jspOut.write("</h1>\n");
+jspOut.write("        <a class=\"btn btn-primary\" href=\"");
+jspOut.print(pr.getLien());
+jspOut.write("?but=acte/acte-saisie.jsp&code=NAISSANCE\">D&eacute;clarer une naissance</a>\n");
+jspOut.write("        <a class=\"btn btn-primary\" href=\"");
+jspOut.print(pr.getLien());
+jspOut.write("?but=acte/acte-saisie.jsp&code=ARRIVEE\">Enregistrer une arriv&eacute;e</a>\n");
+jspOut.write("        <p>Une personne s'enregistre par un acte (naissance ou arriv&eacute;e dans la commune).</p>\n");
+jspOut.write("    </section>\n");
+jspOut.write("    <section class=\"content\">\n");
+jspOut.write("        <form action=\"");
+jspOut.print(pr.getLien());
+jspOut.write("?but=");
+jspOut.print(pr.getApres());
+jspOut.write("\" method=\"post\">\n");
+    jspOut.println(pr.getFormu().getHtmlEnsemble());
+jspOut.write("        </form>\n");
+    jspOut.println(pr.getTableauRecap().getHtml());
+jspOut.write("        <br>\n");
+    jspOut.println(pr.getTableau().getHtml());
+    jspOut.println(pr.getBasPage());
+jspOut.write("    </section>\n");
+jspOut.write("</div>\n");
+ } catch (Exception e) {
+  e.printStackTrace();
+jspOut.write("\n");
+jspOut.write("<script language=\"JavaScript\"> alert('");
+jspOut.print(e.getMessage());
+jspOut.write("');\n");
+jspOut.write("    history.back();\n");
+jspOut.write("</script>\n");
+ }
+}

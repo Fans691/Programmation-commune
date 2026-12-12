@@ -1,20 +1,20 @@
 {
   "format": 1,
   "restore": {
-    "D:\\ETU004043\\S5\\programmation\\Commune\\Framework\\APJ-CSharp\\APJ.csproj": {}
+    "D:\\ITU\\PROGGGY\\S5\\apj\\Commune-Gestion\\Programmation-commune\\Framework\\APJ-CSharp\\APJ.csproj": {}
   },
   "projects": {
-    "D:\\ETU004043\\S5\\programmation\\Commune\\Framework\\APJ-CSharp\\APJ.csproj": {
+    "D:\\ITU\\PROGGGY\\S5\\apj\\Commune-Gestion\\Programmation-commune\\Framework\\APJ-CSharp\\APJ.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "D:\\ETU004043\\S5\\programmation\\Commune\\Framework\\APJ-CSharp\\APJ.csproj",
+        "projectUniqueName": "D:\\ITU\\PROGGGY\\S5\\apj\\Commune-Gestion\\Programmation-commune\\Framework\\APJ-CSharp\\APJ.csproj",
         "projectName": "APJ",
-        "projectPath": "D:\\ETU004043\\S5\\programmation\\Commune\\Framework\\APJ-CSharp\\APJ.csproj",
-        "packagesPath": "C:\\Users\\fanil\\.nuget\\packages\\",
-        "outputPath": "D:\\ETU004043\\S5\\programmation\\Commune\\Framework\\APJ-CSharp\\obj\\",
+        "projectPath": "D:\\ITU\\PROGGGY\\S5\\apj\\Commune-Gestion\\Programmation-commune\\Framework\\APJ-CSharp\\APJ.csproj",
+        "packagesPath": "C:\\Users\\ASUS\\.nuget\\packages\\",
+        "outputPath": "D:\\ITU\\PROGGGY\\S5\\apj\\Commune-Gestion\\Programmation-commune\\Framework\\APJ-CSharp\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "C:\\Users\\fanil\\AppData\\Roaming\\NuGet\\NuGet.Config"
+          "C:\\Users\\ASUS\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
           "net8.0"
@@ -90,7 +90,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.428/PortableRuntimeIdentifierGraph.json"
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\8.0.419/PortableRuntimeIdentifierGraph.json"
         }
       }
     }
