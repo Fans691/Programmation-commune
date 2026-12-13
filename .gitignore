@@ -1,6 +1,11 @@
 .vs/
+
+# Sorties de compilation .NET ; regenerables avec dotnet build
 **/bin/
 **/obj/
+**/Debug/
+**/Release/
+
 *.user
 *.suo
 **/apj.properties
