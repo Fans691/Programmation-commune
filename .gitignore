@@ -10,3 +10,8 @@
 CLAUDE.md
 installer.log
 import-base.log
+
+# Binaires generes du framework
+Framework/**/*.dll
+Framework/**/*.pdb
+Framework/**/*.exe
