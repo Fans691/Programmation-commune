@@ -95,8 +95,6 @@ namespace acte
 
         public override void controlerDetail(ActeCivil acte, Connection c) {
             if (date_naissance == null) throw new Exception("La date de naissance est obligatoire");
-            controlerPasFutur(date_naissance, "de naissance");
-            if (date_naissance.toLocalDate().isAfter(acte.getDate_acte().toLocalDate())) throw new Exception("La naissance est apres la date de l acte");
             controlerHeure(heure_naissance, "de naissance");
             if (!aUnDeclarant(acte)) throw new Exception("Aucun parent declare : le declarant est obligatoire");
             if (!acte.getId_demandeur().Equals(id_pere) && !acte.getId_demandeur().Equals(id_mere)) {

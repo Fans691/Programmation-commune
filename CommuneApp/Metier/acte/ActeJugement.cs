@@ -42,8 +42,6 @@ namespace acte
 
         public override void controlerDetail(ActeCivil acte, Connection c) {
             if (date_decision == null) throw new Exception("La date de la decision est obligatoire");
-            controlerPasFutur(date_decision, "de la decision");
-            if (date_decision.toLocalDate().isAfter(acte.getDate_acte().toLocalDate())) throw new Exception("La decision est apres la date de l acte");
             if (!estDivorce(acte, c)) return;
             if (vide(acte.getId_acte_lie())) throw new Exception("Aucun mariage en cours pour ce titulaire : divorce impossible");
             ActeCivil mariage = ActeCivil.charger(acte.getId_acte_lie(), c);

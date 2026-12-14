@@ -47,7 +47,6 @@ namespace acte
             if (!l.getId_commune().Equals(acte.getId_commune())) {
                 throw new Exception(p.getNom() + " reside a " + l.getNom_commune() + " : le certificat doit etre delivre par cette commune");
             }
-            controlerPasFutur(date_debut, "de debut de residence");
         }
 
         // certificat : « Nous, ..., certifions que X ... reside a ... depuis le ... »

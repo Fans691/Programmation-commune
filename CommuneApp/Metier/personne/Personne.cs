@@ -105,9 +105,6 @@ namespace personne
                     throw new Exception("Sexe invalide : M, F ou AUTRE");
                 }
             }
-            if (date_naissance != null && date_naissance.toLocalDate().isAfter(LocalDate.now())) {
-                throw new Exception("La date de naissance ne peut pas etre dans le futur");
-            }
             if (date_deces != null && date_naissance != null && date_deces.toLocalDate().isBefore(date_naissance.toLocalDate())) {
                 throw new Exception("La date de deces est avant la date de naissance");
             }

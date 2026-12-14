@@ -143,13 +143,8 @@ namespace acte
 
         public override void controlerDetail(ActeCivil acte, Connection c) {
             if (date_celebration == null) throw new Exception("La date de celebration est obligatoire");
-            controlerPasFutur(date_celebration, "de celebration");
-            // Madagascar (loi 2007-022) : le mariage civil est celebre a la mairie et l'acte dresse sur-le-champ
-            // (date de celebration = date de l'acte, valeur par defaut) ; une date anterieure = enregistrement
-            // d'un mariage traditionnel deja celebre. Jamais apres l'acte.
-            if (date_celebration.toLocalDate().isAfter(acte.getDate_acte().toLocalDate())) {
-                throw new Exception("La celebration ne peut pas etre apres la date de l acte : l acte est dresse le jour de la celebration");
-            }
+            // date de celebration libre (passe ou futur) ; par defaut = date de l'acte (Madagascar, loi 2007-022) ;
+            // anterieure a l'acte = enregistrement d'un mariage traditionnel deja celebre.
             if (vide(id_conjoint)) throw new Exception("Le conjoint est obligatoire");
             if (id_conjoint.Equals(acte.getId_titulaire())) throw new Exception("Les deux epoux doivent etre deux personnes differentes");
             // le demandeur est l'un des deux epoux (pas de tiers)

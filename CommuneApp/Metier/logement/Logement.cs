@@ -4,6 +4,7 @@ using bean;
 using CGenUtil = bean.CGenUtil;
 using Fokotany = fokotany.Fokotany;
 using Personne = personne.Personne;
+using Habitation = personne.Habitation;
 
 namespace logement
 {
@@ -59,6 +60,10 @@ namespace logement
             Personne[] habitants = (Personne[]) CGenUtil.rechercher(new Personne(), null, null, c, " and id_logement = '" + id + "'");
             if (habitants.Length > 0) {
                 throw new Exception("Le logement a " + habitants.Length + " habitant(s) : changez-les de logement avant de le supprimer");
+            }
+            Habitation[] historique = (Habitation[]) CGenUtil.rechercher(new Habitation(), null, null, c, " and id_logement = '" + id + "'");
+            if (historique.Length > 0) {
+                throw new Exception("Le logement a un historique de " + historique.Length + " periode(s) d habitation : il ne peut pas etre supprime");
             }
         }
 

@@ -47,6 +47,10 @@ PROMPT migration12122026012 : vivant / decede
 @Migrations/migration12122026012.sql
 PROMPT migration12122026013 : autres actes dans les mouvements
 @Migrations/migration12122026013.sql
+PROMPT migration14122026001 : habitation (date debut / date fin dans un logement)
+@Migrations/migration14122026001.sql
+PROMPT migration14122026002 : menu historique des logements
+@Migrations/migration14122026002.sql
 
 PROMPT === Donnees de test ===
 @DataTest/datatest12122026001.sql

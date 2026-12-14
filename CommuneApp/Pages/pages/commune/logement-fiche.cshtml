@@ -1,4 +1,4 @@
-@* Fiche d'un logement (vue LOGEMENT_LIB) + liste des personnes qui y habitent *@
+@* Fiche d'un logement (vue LOGEMENT_LIB) + habitants avec date de debut / date de fin (vue HABITATION_LIB) *@
 @using System
 @using global::JavaCompat
 @using global::affichage
@@ -8,7 +8,7 @@
 @using CGenUtil = global::bean.CGenUtil
 @using Utilitaire = global::utilitaire.Utilitaire
 @using LogementLib = global::logement.LogementLib
-@using Personne = global::personne.Personne
+@using HabitationLib = global::personne.HabitationLib
 @using global::CinemaApp.Web
 @{
     HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
@@ -35,7 +35,12 @@
     pc.getChampByName("id_commune").setVisible(false);
     string idFokontany = ((LogementLib) pc.getBase()).getId_fokontany();
 
-    Personne[] habitants = (Personne[]) CGenUtil.rechercher(new Personne(), null, null, " and id_logement = '" + id + "' order by nom, prenom");
+    // habitants actuels : date de fin vide (la personne habite toujours ce logement)
+    HabitationLib[] habitants = (HabitationLib[]) CGenUtil.rechercher(new HabitationLib(), null, null,
+            " and id_logement = '" + id + "' and date_fin is null order by date_debut nulls first, nom_personne");
+    // historique du logement : toutes les periodes, par ordre d'arrivee (le premier arrive en haut)
+    HabitationLib[] historique = (HabitationLib[]) CGenUtil.rechercher(new HabitationLib(), null, null,
+            " and id_logement = '" + id + "' order by date_debut nulls first, date_fin nulls last, nom_personne");
 
     string pageRetour = "commune/logement-liste.jsp";
     string pageModif = "commune/logement-saisie.jsp&acte=update";
@@ -68,7 +73,7 @@ jspOut.print(lien + "?but=apresTarif.jsp&id=" + id + "&acte=delete&bute=" + page
 jspOut.write("\" onclick=\"return confirm('Supprimer ce logement ?');\">Supprimer</a>\n");
 jspOut.write("                    </div>\n");
 jspOut.write("                    <br/>\n");
-jspOut.write("                    <h4>Personnes habitant ce logement</h4>\n");
+jspOut.write("                    <h4>Habitants actuels</h4>\n");
 jspOut.write("                    <a class=\"btn btn-primary\" href=\"");
 jspOut.print(lien + "?but=acte/acte-saisie.jsp&code=ARRIVEE&id_logement_arrivee=" + id);
 jspOut.write("\">Arriv&eacute;e d'une nouvelle personne</a>\n");
@@ -76,27 +81,50 @@ jspOut.write("                    <a class=\"btn btn-default\" href=\"");
 jspOut.print(lien + "?but=acte/acte-saisie.jsp&code=DEMENAGEMENT_INTERNE&id_logement_arrivee=" + id);
 jspOut.write("\">D&eacute;m&eacute;nagement vers ce logement</a><br/><br/>\n");
 jspOut.write("                    <table class=\"table table-bordered table-striped\">\n");
-jspOut.write("                        <thead><tr><th>Id</th><th>Nom</th><th>Pr&eacute;nom</th><th>Sexe</th><th>Date de naissance</th><th>CIN</th></tr></thead>\n");
+jspOut.write("                        <thead><tr><th>Personne</th><th>Date de d&eacute;but</th><th>Date de fin</th><th>Entr&eacute;e</th><th>Situation</th></tr></thead>\n");
 jspOut.write("                        <tbody>\n");
-    foreach (Personne p in habitants) {
+    foreach (HabitationLib h in habitants) {
 jspOut.write("                        <tr><td><a href=\"");
-jspOut.print(lien + "?but=commune/personne-fiche.jsp&id=" + p.getId());
+jspOut.print(lien + "?but=commune/personne-fiche.jsp&id=" + h.getId_personne());
 jspOut.write("\">");
-jspOut.print(p.getId());
+jspOut.print(h.getNom_personne());
 jspOut.write("</a></td><td>");
-jspOut.print(p.getNom());
+jspOut.print(h.getDate_debut() == null ? "(avant le registre)" : Utilitaire.datetostring(h.getDate_debut()));
 jspOut.write("</td><td>");
-jspOut.print(Utilitaire.champNull(p.getPrenom()));
+jspOut.print(h.getDate_fin() == null ? "" : Utilitaire.datetostring(h.getDate_fin()));
 jspOut.write("</td><td>");
-jspOut.print(Utilitaire.champNull(p.getSexe()));
+jspOut.print(Utilitaire.champNull(h.getMotif_entree()));
 jspOut.write("</td><td>");
-jspOut.print(p.getDate_naissance() == null ? "" : Utilitaire.datetostring(p.getDate_naissance()));
-jspOut.write("</td><td>");
-jspOut.print(Utilitaire.champNull(p.getNumero_cin()));
+jspOut.print(h.getSituation());
 jspOut.write("</td></tr>\n");
     }
     if (habitants.Length == 0) {
-jspOut.write("                        <tr><td colspan=\"6\">Aucun habitant</td></tr>\n");
+jspOut.write("                        <tr><td colspan=\"5\">Aucun habitant</td></tr>\n");
+    }
+jspOut.write("                        </tbody>\n");
+jspOut.write("                    </table>\n");
+jspOut.write("                    <h4>Historique du logement</h4>\n");
+jspOut.write("                    <p>Par ordre d'arriv&eacute;e. Date de d&eacute;but vide = avant le registre ; date de fin vide = habite toujours ce logement.</p>\n");
+jspOut.write("                    <table class=\"table table-bordered table-striped\">\n");
+jspOut.write("                        <thead><tr><th>Personne</th><th>Date de d&eacute;but</th><th>Date de fin</th><th>Entr&eacute;e</th><th>Situation</th></tr></thead>\n");
+jspOut.write("                        <tbody>\n");
+    foreach (HabitationLib h in historique) {
+jspOut.write("                        <tr><td><a href=\"");
+jspOut.print(lien + "?but=commune/personne-fiche.jsp&id=" + h.getId_personne());
+jspOut.write("\">");
+jspOut.print(h.getNom_personne());
+jspOut.write("</a></td><td>");
+jspOut.print(h.getDate_debut() == null ? "(avant le registre)" : Utilitaire.datetostring(h.getDate_debut()));
+jspOut.write("</td><td>");
+jspOut.print(h.getDate_fin() == null ? "" : Utilitaire.datetostring(h.getDate_fin()));
+jspOut.write("</td><td>");
+jspOut.print(Utilitaire.champNull(h.getMotif_entree()));
+jspOut.write("</td><td>");
+jspOut.print(h.getSituation());
+jspOut.write("</td></tr>\n");
+    }
+    if (historique.Length == 0) {
+jspOut.write("                        <tr><td colspan=\"5\">Aucun historique</td></tr>\n");
     }
 jspOut.write("                        </tbody>\n");
 jspOut.write("                    </table>\n");

@@ -34,8 +34,6 @@ namespace acte
 
         public override void controlerDetail(ActeCivil acte, Connection c) {
             if (date_deces == null) throw new Exception("La date du deces est obligatoire");
-            controlerPasFutur(date_deces, "du deces");
-            if (date_deces.toLocalDate().isAfter(acte.getDate_acte().toLocalDate())) throw new Exception("Le deces est apres la date de l acte");
             controlerHeure(heure_deces, "du deces");
             Personne defunt = Personne.charger(acte.getId_titulaire(), c);
             if (defunt.getDate_naissance() != null && date_deces.toLocalDate().isBefore(defunt.getDate_naissance().toLocalDate())) {

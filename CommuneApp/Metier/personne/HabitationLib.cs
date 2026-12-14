@@ -3,7 +3,7 @@ using bean;
 
 namespace personne
 {
-    // Historique des logements d'une personne (vue HABITATION_LIB, deduite des mouvements) : lecture seule.
+    // Historique des logements (vue HABITATION_LIB sur la table HABITATION) : lecture seule.
     //   date_debut : entree dans le logement (vide = avant le registre) ; date_fin : vide = toujours ou jusqu'au mouvement suivant
     //   motif_entree : type du mouvement d'entree (NAISSANCE, ARRIVEE, DEMENAGEMENT_INTERNE...) ; situation : Actuel / Ancien
     public class HabitationLib : ClassMAPTable
@@ -19,6 +19,7 @@ namespace personne
         private string nom_fokontany;
         private string nom_commune;
         private string situation;
+        private string nom_personne;
 
         public HabitationLib() {
             this.setNomTable("HABITATION_LIB");
@@ -56,6 +57,9 @@ namespace personne
 
         public virtual string getSituation() { return situation; }
         public virtual void setSituation(string situation) { this.situation = situation; }
+
+        public virtual string getNom_personne() { return nom_personne; }
+        public virtual void setNom_personne(string nom_personne) { this.nom_personne = nom_personne; }
 
         public override string getTuppleID() { return id; }
 

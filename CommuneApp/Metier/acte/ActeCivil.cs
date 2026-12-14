@@ -279,7 +279,7 @@ namespace acte
             if (vide(id_commune)) throw new Exception("La commune qui delivre l acte est obligatoire");
             Commune[] communes = (Commune[]) CGenUtil.rechercher(new Commune(), null, null, c, " and id = '" + id_commune + "'");
             if (communes.Length == 0) throw new Exception("Commune introuvable : " + id_commune);
-            if (date_acte.toLocalDate().isAfter(LocalDate.now())) throw new Exception("La date de l acte ne peut pas etre dans le futur");
+            // aucune contrainte de date (passe ou futur) : on teste n importe quelle date
 
             Personne titulaire = Personne.charger(id_titulaire, c);
             Personne demandeur = Personne.charger(id_demandeur, c);

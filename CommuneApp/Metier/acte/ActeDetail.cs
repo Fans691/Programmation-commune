@@ -203,10 +203,6 @@ namespace acte
             }
         }
 
-        protected static void controlerPasFutur(Date d, string quoi) {
-            if (d != null && d.toLocalDate().isAfter(LocalDate.now())) throw new Exception("La date " + quoi + " ne peut pas etre dans le futur");
-        }
-
         // autre acte non annule du meme type pour le meme titulaire (doublon)
         protected static ActeCivil[] autresActes(ActeCivil acte, string code, string idPersonne, Connection c) {
             return (ActeCivil[]) CGenUtil.rechercher(new ActeCivil(), null, null, c,

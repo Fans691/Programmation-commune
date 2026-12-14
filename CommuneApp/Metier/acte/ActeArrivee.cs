@@ -56,7 +56,6 @@ namespace acte
             if (vide(id_logement_arrivee)) throw new Exception("Le logement d arrivee est obligatoire");
             if (vide(commune_provenance)) throw new Exception("La commune de provenance est obligatoire");
             if (date_arrivee == null) throw new Exception("La date d arrivee est obligatoire");
-            controlerPasFutur(date_arrivee, "d arrivee");
             LogementLib.charger(id_logement_arrivee, c);
         }
 

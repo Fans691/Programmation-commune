@@ -13,7 +13,8 @@
 --     demenagement rattache -> mariage) : jamais d'acte orphelin.
 --
 -- Les personnes gardent leur etat actuel (logement, date de deces, CIN) : seul l'historique disparait
--- (la situation matrimoniale, calculee depuis les actes de mariage, repasse a Celibataire).
+-- (la situation matrimoniale, calculee depuis les actes de mariage, repasse a Celibataire ;
+--  l'historique des logements (HABITATION) est recalcule : une periode ouverte dans le logement actuel).
 -- Rejouable. Lancer : sqlplus -s -L UTILISATEUR/MOTDEPASSE@localhost:1521/ORCL @vidage.sql
 -- ============================================================
 
@@ -69,6 +70,14 @@ BEGIN
     -- 4. les actes eux-memes (une seule instruction : les liens entre actes du lot sont controles a la fin)
     DELETE FROM ACTE_CIVIL WHERE ID IN (SELECT COLUMN_VALUE FROM TABLE(ids));
     DBMS_OUTPUT.PUT_LINE('  ' || RPAD('ACTE_CIVIL', 40) || SQL%ROWCOUNT);
+
+    -- 5. periodes d'habitation recalculees depuis les mouvements restants
+    --    (sans mouvement : une periode ouverte dans le logement actuel, sans date de debut)
+    DELETE FROM HABITATION;
+    INSERT INTO HABITATION (ID, ID_PERSONNE, ID_LOGEMENT, DATE_DEBUT, DATE_FIN, MOTIF_ENTREE, ID_ACTE)
+    SELECT 'HAB' || LPAD(GETSEQ_HABITATION, 6, '0'), ID_PERSONNE, ID_LOGEMENT, DATE_DEBUT, DATE_FIN, MOTIF_ENTREE, ID_ACTE
+    FROM HABITATION_CALCUL;
+    DBMS_OUTPUT.PUT_LINE('  ' || RPAD('HABITATION (recalculee)', 40) || SQL%ROWCOUNT);
 
     SELECT COUNT(*) INTO n FROM ACTE_CIVIL;  DBMS_OUTPUT.PUT_LINE('Reste : ' || n || ' acte(s) enregistre(s)');
     SELECT COUNT(*) INTO n FROM MOUVEMENT;   DBMS_OUTPUT.PUT_LINE('Reste : ' || n || ' mouvement(s)');
