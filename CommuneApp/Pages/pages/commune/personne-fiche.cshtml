@@ -107,6 +107,9 @@ jspOut.write("                        <div class=\"box-footer\">\n");
 jspOut.write("                            <a class=\"btn btn-primary pull-right\" style=\"margin-left:10px\" href=\"");
 jspOut.print(lien + "?but=acte/acte-choix.jsp&id_titulaire=" + id);
 jspOut.write("\">Nouvel acte</a>\n");
+jspOut.write("                            <a class=\"btn btn-primary pull-right\" style=\"margin-left:10px\" href=\"");
+jspOut.print(lien + "?but=commune/habitation-saisie.jsp&id_personne=" + id);
+jspOut.write("\">Nouvelle adresse</a>\n");
         if (conjoint != null && ("M".Equals(p.getSexe()) || "F".Equals(p.getSexe()))) {
             string idPere = "M".Equals(p.getSexe()) ? id : conjoint.getId();
             string idMere = "M".Equals(p.getSexe()) ? conjoint.getId() : id;

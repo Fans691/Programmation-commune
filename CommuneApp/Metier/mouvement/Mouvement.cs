@@ -61,9 +61,9 @@ namespace mouvement
             m.setDescription(description);
             m.setIduser(u);
             m.createObject(u, c);
-            // changement de logement : periodes d'habitation (date de debut / fin) recalculees
+            // changement de logement : adresses (date de debut / fin) recalculees
             if (m.getId_logement_depart() != null || m.getId_logement_arrivee() != null) {
-                personne.Habitation.reconstruire(idPersonne, u, c);
+                personne.Adresse.reconstruire(idPersonne, u, c);
             }
             return m;
         }

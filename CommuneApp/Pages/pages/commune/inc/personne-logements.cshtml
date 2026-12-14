@@ -1,10 +1,10 @@
-@* Onglet de la fiche personne : historique des logements (vue HABITATION_LIB, deduite des mouvements),
+@* Onglet de la fiche personne : historique des logements (vue ADRESSE_LIB, deduite des mouvements),
    PageRecherche du framework. Parametre : idmere = id de la personne (JspInclude). *@
 @using System
 @using global::JavaCompat
 @using global::affichage
 @using PageRecherche = global::affichage.PageRecherche
-@using HabitationLib = global::personne.HabitationLib
+@using AdresseLib = global::personne.AdresseLib
 @using global::CinemaApp.Web
 @{
     HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
@@ -13,7 +13,7 @@
     JspWriter jspOut = new JspWriter(Output);
     try {
         string idPersonne = (request.getParameter("idmere") ?? "").Replace("'", "''");
-        HabitationLib t = new HabitationLib();
+        AdresseLib t = new AdresseLib();
         string[] listeCrt = {};
         string[] listeInt = {};
         string[] libEntete = {"adresse_logement", "nom_fokontany", "nom_commune", "date_debut", "date_fin", "motif_entree", "situation"};
@@ -32,7 +32,7 @@
 jspOut.write("<div class=\"box-body\">\n");
         if (pr.getTableau().getHtml() != null) {
             jspOut.println(pr.getTableau().getHtml());
-            jspOut.write("<p class=\"help-block\">D&eacute;duit des mouvements (naissance, arriv&eacute;e, d&eacute;m&eacute;nagements, d&eacute;c&egrave;s). &laquo; Du &raquo; vide : logement occup&eacute; avant la tenue du registre.</p>\n");
+            jspOut.write("<p class=\"help-block\">D&eacute;duit des mouvements (naissance, arriv&eacute;e, d&eacute;m&eacute;nagements, d&eacute;c&egrave;s). Sans acte d'entr&eacute;e : habit&eacute; depuis la naissance.</p>\n");
         } else {
 jspOut.write("<center><h4>Aucun logement enregistr&eacute;</h4></center>");
         }

@@ -3,10 +3,10 @@ using bean;
 
 namespace personne
 {
-    // Historique des logements (vue HABITATION_LIB sur la table HABITATION) : lecture seule.
-    //   date_debut : entree dans le logement (vide = avant le registre) ; date_fin : vide = toujours ou jusqu'au mouvement suivant
+    // Adresses des personnes avec libelles (vue ADRESSE_LIB sur la table ADRESSE) : lecture seule.
+    //   date_debut : entree dans le logement (sans mouvement d'entree : date de naissance) ; date_fin : vide = toujours ou jusqu'au mouvement suivant
     //   motif_entree : type du mouvement d'entree (NAISSANCE, ARRIVEE, DEMENAGEMENT_INTERNE...) ; situation : Actuel / Ancien
-    public class HabitationLib : ClassMAPTable
+    public class AdresseLib : ClassMAPTable
     {
         private string id;
         private string id_personne;
@@ -21,8 +21,8 @@ namespace personne
         private string situation;
         private string nom_personne;
 
-        public HabitationLib() {
-            this.setNomTable("HABITATION_LIB");
+        public AdresseLib() {
+            this.setNomTable("ADRESSE_LIB");
         }
 
         public virtual string getId() { return id; }

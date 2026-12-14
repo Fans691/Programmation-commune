@@ -1,9 +1,9 @@
-@* Historique des logements (vue HABITATION_LIB, table HABITATION) : du ... au ..., telle personne dans tel logement *@
+@* Historique des logements (vue ADRESSE_LIB, table ADRESSE) : du ... au ..., telle personne dans tel logement *@
 @using System
 @using global::JavaCompat
 @using global::affichage
 @using PageRecherche = global::affichage.PageRecherche
-@using HabitationLib = global::personne.HabitationLib
+@using AdresseLib = global::personne.AdresseLib
 @using global::CinemaApp.Web
 @{
     HttpServletRequest request = Jsp.Request(ViewContext.HttpContext);
@@ -11,7 +11,7 @@
     HttpSession session = request.getSession();
     JspWriter jspOut = new JspWriter(Output);
  try{
-    HabitationLib o = new HabitationLib();
+    AdresseLib o = new AdresseLib();
     string[] listeCrt = {"date_debut","date_fin","nom_personne","adresse_logement","nom_fokontany","nom_commune"};
     string[] listeInt = {"date_debut","date_fin"};
     string[] libEntete = {"date_debut","date_fin","nom_personne","adresse_logement","nom_fokontany","nom_commune","situation"};
@@ -39,7 +39,10 @@
 jspOut.write("<div class=\"content-wrapper\">\n");
 jspOut.write("    <section class=\"content-header\"><h1>");
 jspOut.print(pr.getTitre());
-jspOut.write("</h1><p>Date de d&eacute;but vide = avant le registre ; date de fin vide = la personne habite toujours ce logement.</p></section>\n");
+jspOut.write("</h1><p>Date de fin vide = la personne habite toujours ce logement.</p>\n");
+jspOut.write("        <a class=\"btn btn-primary\" href=\"");
+jspOut.print(pr.getLien() + "?but=commune/habitation-saisie.jsp");
+jspOut.write("\">Nouvelle adresse</a></section>\n");
 jspOut.write("    <section class=\"content\">\n");
 jspOut.write("        <form action=\"");
 jspOut.print(pr.getLien());

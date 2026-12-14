@@ -51,6 +51,12 @@ PROMPT migration14122026001 : habitation (date debut / date fin dans un logement
 @Migrations/migration14122026001.sql
 PROMPT migration14122026002 : menu historique des logements
 @Migrations/migration14122026002.sql
+PROMPT migration14122026003 : menu nouvelle adresse
+@Migrations/migration14122026003.sql
+PROMPT migration14122026004 : adresses dans la table ADRESSE (remplace HABITATION)
+@Migrations/migration14122026004.sql
+PROMPT migration14122026005 : date de debut des adresses (plus d avant le registre)
+@Migrations/migration14122026005.sql
 
 PROMPT === Donnees de test ===
 @DataTest/datatest12122026001.sql
