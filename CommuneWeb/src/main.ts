@@ -65,3 +65,21 @@ async function afficherPage(): Promise<void> {
 
 // la page s'affiche une fois les feuilles de style chargees
 chargerFeuilles().then(() => demarrerNavigation(() => void afficherPage()));
+
+/** vrai seulement quand le moteur est compile par "npm run surveiller" (run.bat) ; defini par build.ts */
+declare const SURVEILLANCE: boolean;
+/** numero de compilation de ce main.js (mode surveiller seulement, ecrit en tete du fichier par build.ts) */
+declare const VERSION_COMPILATION: string;
+
+// developpement : la page se recharge seule des que version.txt annonce une compilation plus recente que la sienne
+if (SURVEILLANCE) {
+  setInterval(async () => {
+    try {
+      const r = await fetch('/app/version.txt', { cache: 'no-store' });
+      const v = r.ok ? (await r.text()).trim() : '';
+      if (/^\d+$/.test(v) && v !== VERSION_COMPILATION) location.reload();
+    } catch {
+      // serveur en cours de redemarrage (dotnet watch) : on reessaie
+    }
+  }, 1000);
+}

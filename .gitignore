@@ -8,6 +8,9 @@
 
 *.user
 *.suo
+
+# numero de compilation du mode surveillance (run.bat) : recharge la page du navigateur
+CommuneApp/wwwroot/app/version.txt
 **/apj.properties
 
 

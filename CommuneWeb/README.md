@@ -6,9 +6,12 @@ Les données viennent du back-end C# (`CommuneApp`, framework APJ-CSharp) par le
 
 ## Compiler et lancer
 
-- Tout en un : `run.bat` à la racine du projet (compile ce dossier, puis le C#, puis ouvre `http://localhost:5080/app/`).
+- Tout en un : `run.bat` à la racine du projet, **à lancer une seule fois** : il surveille ce dossier (`npm run surveiller`) et le C# (`dotnet watch`), puis ouvre `http://localhost:5080/app/`.
+  - Modification d'un `.ts` : recompilé en ~0,1 s, la page ouverte dans le navigateur se recharge seule. Les erreurs de type s'affichent dans la fenêtre de `run.bat` (`[types] ...`).
+  - Modification d'un `.cs` (métier, servlets, framework) : appliquée à chaud par `dotnet watch`, sans perdre la connexion ; si elle ne peut pas l'être (nouvelle classe, signature changée...), l'application redémarre seule et il faut se reconnecter.
+  - Migration de menu : relancer `run.bat` (menu en cache).
 - Front seul : `npm install` (première fois), puis `npm run build` : vérification des types (`tsc`), puis compilation (`build.ts`, esbuild) dans `CommuneApp/wwwroot/app` (versionné : l'application démarre aussi sans Node.js). Node.js 22.18 ou plus.
-- Après une modification : `npm run build`, puis recharger la page du navigateur.
+- **Avant de commiter `wwwroot/app`** : `npm run build` (le mode surveillance ajoute dans `main.js` le code de rechargement de la page ; `npm run build` le retire).
 
 ## Organisation
 
