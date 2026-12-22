@@ -8,7 +8,6 @@ using Adresse = personne.Adresse;
 
 namespace logement
 {
-    // Logement (table LOGEMENT) : appartient a un fokontany, heberge plusieurs personnes (PERSONNE.ID_LOGEMENT).
     public class Logement : ClassMAPTable
     {
         private string id;

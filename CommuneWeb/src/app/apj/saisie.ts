@@ -1,0 +1,154 @@
+// Formulaires : equivalent de affichage.PageInsert (champs) et de pages/apresTarif.jsp (enregistrement).
+
+import { alerte, apj } from './api';
+import { depuisIso, texte, versIso } from './format';
+import { el, remplir } from './html';
+import { naviguer } from './routeur';
+import { Champ, ChampRendu, ChampSaisie, Option, PageSaisie, Params } from './types';
+
+/** Valeurs d'un formulaire : nom du champ -> valeur (dates au format JJ/MM/AAAA du framework). */
+export type Valeurs = Record<string, string>;
+
+/** Valeur d'un champ en texte pour le formulaire. */
+export function enTexte(v: unknown): string {
+  return v === null || v === undefined ? '' : String(v);
+}
+
+/**
+ * Champs d'un formulaire (rendu des champs de PageInsert) : libelle et zone de saisie, liste deroulante ou date.
+ * Chaque saisie met a jour l'objet valeurs. A placer dans un el('div.input-container', ...).
+ */
+export function champs(rendus: ChampRendu[], valeurs: Valeurs): HTMLElement[] {
+  return rendus.map((c) =>
+    el('div.form-input', el('label.input-label', { for: c.nom }, c.libelle), el('span.d-flex.gap-2', zone(c, valeurs))),
+  );
+}
+
+/** Zone de saisie d'un champ. */
+function zone(c: ChampRendu, valeurs: Valeurs): HTMLElement {
+  const maj = (ev: Event) => (valeurs[c.nom] = (ev.target as HTMLInputElement).value);
+  switch (c.saisie) {
+    case 'liste':
+      return el(
+        'select.form-control',
+        { id: c.nom, name: c.nom, onchange: maj },
+        c.estVide && el('option', { value: '', selected: !valeurs[c.nom] }, c.libelleVide),
+        c.options.map((o) => el('option', { value: o.valeur, selected: o.valeur === valeurs[c.nom] }, o.libelle)),
+      );
+    case 'date':
+      return el('input.form-control', {
+        type: 'date',
+        id: c.nom,
+        name: c.nom,
+        value: versIso(valeurs[c.nom]),
+        oninput: (ev: Event) => (valeurs[c.nom] = depuisIso((ev.target as HTMLInputElement).value)),
+      });
+    case 'zone':
+      return el('textarea.form-control', { id: c.nom, name: c.nom, rows: 3, value: valeurs[c.nom] ?? '', oninput: maj });
+    default:
+      return el('input.form-control', { type: 'text', id: c.nom, name: c.nom, value: valeurs[c.nom] ?? '', oninput: maj });
+  }
+}
+
+/**
+ * Prepare les champs a afficher (comme PageInsert : champs decrits dans l'ordre donne, puis les autres champs de la
+ * classe sauf la cle et les champs caches) et charge les listes deroulantes.
+ */
+export async function preparerChamps(
+  champs: Champ[],
+  decrits: Record<string, string | ChampSaisie>,
+  caches: string[],
+  cle: string,
+): Promise<ChampRendu[]> {
+  const parNom = new Map(champs.map((c) => [c.nom.toLowerCase(), c]));
+  const masques = new Set([cle.toLowerCase(), ...caches.map((c) => c.toLowerCase())]);
+  const ordre: [string, ChampSaisie][] = [];
+  for (const [nom, c] of Object.entries(decrits)) {
+    if (!masques.has(nom.toLowerCase()) && parNom.has(nom.toLowerCase())) ordre.push([nom, typeof c === 'string' ? { libelle: c } : c]);
+  }
+  const vus = new Set(ordre.map(([nom]) => nom.toLowerCase()));
+  for (const c of champs) if (!masques.has(c.nom.toLowerCase()) && !vus.has(c.nom.toLowerCase())) ordre.push([c.nom, {}]);
+  return Promise.all(
+    ordre.map(async ([nom, c]) => {
+      const champ = parNom.get(nom.toLowerCase())!;
+      let options: Option[] = [];
+      if (typeof c.options === 'string') options = await apj.get<Option[]>(c.options);
+      else if (c.options) options = c.options;
+      if (c.liste) options = await apj.liste(c.liste.classe, c.liste.libelle, c.liste.criteres ?? {}, c.liste.valeur);
+      const saisie =
+        c.saisie ?? (c.liste || c.options ? 'liste' : champ.type === 'date' ? 'date' : champ.type === 'nombre' ? 'nombre' : 'texte');
+      return {
+        nom: champ.nom,
+        libelle: texte(c.libelle ?? nom),
+        saisie,
+        options: options.map((o) => ({ valeur: o.valeur, libelle: texte(o.libelle) })),
+        estVide: !!c.estVide,
+        libelleVide: c.libelleVide ?? '',
+      } as ChampRendu;
+    }),
+  );
+}
+
+/**
+ * Formulaire de saisie et de modification decrit par pageSaisie(...) : equivalent de PageInsert + apresTarif.jsp.
+ * Creation : /api/crud acte=insert ; modification (id renseigne) : acte=update avec tous les champs de la classe
+ * (les champs caches gardent leur valeur). Creation : les defauts (parametres de la page) qui portent le nom d'un
+ * champ le preremplissent. Apres l'enregistrement : fiche retour avec l'id enregistre, ou page apres.
+ */
+export async function formulaire(d: PageSaisie, id?: string, defauts: Params = {}): Promise<HTMLElement> {
+  const s = await apj.champs(d.classe);
+  const initiales: Valeurs = {};
+  if (id) {
+    const f = await apj.objet(d.classe, id);
+    for (const c of s.champs) initiales[c.nom] = enTexte(f.objet[c.nom]);
+  } else {
+    for (const c of s.champs) initiales[c.nom] = enTexte(c.defaut);
+    for (const [nom, c] of Object.entries(d.champs)) {
+      if (typeof c !== 'string' && c.defaut !== undefined) initiales[nom] = typeof c.defaut === 'function' ? c.defaut() : c.defaut;
+    }
+    for (const c of s.champs) {
+      const x = defauts[c.nom];
+      if (x !== undefined && x !== null && x !== '') initiales[c.nom] = String(x);
+    }
+  }
+  const rendus = await preparerChamps(s.champs, d.champs, d.caches ?? [], s.cle);
+  let valeurs: Valeurs = { ...initiales };
+  const zoneChamps = el('div.input-container', champs(rendus, valeurs));
+
+  const reinitialiser = () => {
+    valeurs = { ...initiales };
+    remplir(zoneChamps, champs(rendus, valeurs));
+  };
+
+  const enregistrer = async (ev: Event) => {
+    ev.preventDefault();
+    const p: Params = { nomtable: d.nomtable || undefined };
+    for (const c of s.champs) p[c.nom] = valeurs[c.nom] ?? '';
+    try {
+      const r = await apj.crud(id ? 'update' : 'insert', d.classe, p);
+      if (d.retour) naviguer(d.retour, { id: r.id });
+      else if (d.apres) naviguer(d.apres);
+    } catch (e) {
+      alerte(e);
+    }
+  };
+
+  return el(
+    'form',
+    { name: d.nomtable, onsubmit: enregistrer },
+    el(
+      'div.col-md-12.cardradius',
+      zoneChamps,
+      el(
+        'div.box-footer.borderless.nopadding',
+        { style: 'margin-top: 1rem;' },
+        el('button.btn.btn-primary.pull-right', { type: 'submit', style: 'margin-right: 0;' }, 'Enregistrer'),
+        el(
+          'button.btn.btn-secondary.pull-right',
+          { type: 'button', style: 'margin-right: 15px;', onclick: reinitialiser },
+          'Réinitialiser',
+        ),
+      ),
+    ),
+  );
+}

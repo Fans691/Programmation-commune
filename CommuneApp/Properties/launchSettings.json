@@ -1,9 +1,9 @@
 {
   "profiles": {
-    "CinemaApp": {
+    "CommuneApp": {
       "commandName": "Project",
       "launchBrowser": true,
-      "launchUrl": "index.jsp",
+      "launchUrl": "app/",
       "applicationUrl": "http://localhost:5080",
       "environmentVariables": {
         "ASPNETCORE_ENVIRONMENT": "Development"

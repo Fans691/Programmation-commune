@@ -1,0 +1,42 @@
+/* Styles propres a la Gestion de commune, charges apres ceux du gabarit APJ (CommuneWeb/src/app/layout/feuilles.ts).
+   Les pages sont construites en TypeScript (CommuneWeb) ; ici seulement deux choses que le gabarit ne fait pas. */
+
+/* 1. Page : contient les cartes flottantes des formulaires (col-md-12 cardradius) et occupe au moins la hauteur de la
+   fenetre (variable calculee par le gabarit, equivalent de $.AdminLTE.layout.fix()). */
+.content-wrapper {
+  display: flow-root;
+  min-height: var(--apj-hauteur-contenu, 0);
+}
+
+/* 2. Document officiel d'un acte (onglet "Document (impression)") et son impression : seul l'acte est imprime. */
+.acte-document{position:relative;max-width:820px;margin:10px auto;background:#fff;border:1px solid #bbb;padding:28px 34px;font-family:'Times New Roman',Georgia,serif;font-size:15px;color:#111;line-height:1.55;overflow:hidden}
+.acte-document table{width:100%;border-collapse:collapse}
+.acte-document td{vertical-align:top;border:none;padding:0}
+.acte-document .admin{width:50%;font-size:13px;text-transform:uppercase;line-height:1.5}
+.acte-document .rep{width:50%;text-align:center;font-size:13px}
+.acte-document .rep b{font-size:14px;letter-spacing:1px}
+.acte-document .trait{display:block;width:90px;margin:4px auto 0;border-top:1px solid #111}
+.acte-document .titre{text-align:center;margin:22px 0 18px}
+.acte-document .titre .mg{font-size:14px;letter-spacing:1px}
+.acte-document .titre .fr{font-size:19px;font-weight:bold;letter-spacing:1px;text-decoration:underline}
+.acte-document .marge{width:28%;padding:0 12px 0 0 !important;border-right:1px solid #111 !important;font-size:13px;line-height:1.45}
+.acte-document .marge .num{font-size:15px;font-weight:bold}
+.acte-document .marge .mentions{margin-top:14px;padding-top:8px;border-top:1px dashed #555}
+.acte-document .marge .mentions div{margin-bottom:6px}
+.acte-document .texte{padding-left:16px !important;text-align:justify}
+.acte-document .texte p{margin:0 0 10px;text-indent:28px}
+.acte-document .infos td{padding:3px 4px;border-bottom:1px dotted #999}
+.acte-document .pied{margin-top:26px}
+.acte-document .signature{width:45%;text-align:center}
+.acte-document .signature .place{height:70px}
+.acte-document .droit{margin-top:18px;padding-top:6px;border-top:1px solid #111;font-size:12px}
+.acte-document .filigrane{position:absolute;top:42%;left:0;right:0;text-align:center;font-size:64px;font-weight:bold;color:rgba(200,0,0,.13);transform:rotate(-24deg);pointer-events:none;white-space:nowrap}
+@media print{
+  html:has(.acte-document),body:has(.acte-document){margin:0 !important;padding:0 !important;height:auto !important;min-height:0 !important;overflow:visible !important;background:none !important}
+  body:has(.acte-document) *:not(:has(.acte-document)):not(.acte-document):not(.acte-document *){display:none !important}
+  /* #butjsp : plus fort que les marges !important du gabarit (menu replie) */
+  body:has(.acte-document) *:has(.acte-document),#butjsp > .content-wrapper:has(.acte-document){margin:0 !important;padding:0 !important;border:none !important;height:auto !important;min-height:0 !important;width:auto !important;max-width:none !important;float:none !important;position:static !important;overflow:visible !important;box-shadow:none !important;background:none !important;transform:none !important;transition:none !important}
+  .acte-document{border:none;max-width:none;width:auto;margin:0}
+  /* Bootstrap imprime tout le texte en noir : le filigrane garde sa couleur pale */
+  .acte-document .filigrane{color:rgba(200,0,0,.13) !important}
+}
