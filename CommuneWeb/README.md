@@ -6,12 +6,9 @@ Les données viennent du back-end C# (`CommuneApp`, framework APJ-CSharp) par le
 
 ## Compiler et lancer
 
-- Tout en un : `run.bat` à la racine du projet, **à lancer une seule fois** : il surveille ce dossier (`npm run surveiller`) et le C# (`dotnet watch`), puis ouvre `http://localhost:5080/app/`.
-  - Modification d'un `.ts` : recompilé en ~0,1 s, la page ouverte dans le navigateur se recharge seule. Les erreurs de type s'affichent dans la fenêtre de `run.bat` (`[types] ...`).
-  - Modification d'un `.cs` (métier, servlets, framework) : appliquée à chaud par `dotnet watch`, sans perdre la connexion ; si elle ne peut pas l'être (nouvelle classe, signature changée...), l'application redémarre seule et il faut se reconnecter.
-  - Migration de menu : relancer `run.bat` (menu en cache).
+- Tout en un : `run.bat` à la racine du projet (compile ce dossier, puis le C#, puis ouvre `http://localhost:5080/app/`). **Après une modification (`.ts`, `.cs`, menu) : Ctrl+C, puis relancer `run.bat`** et se reconnecter.
 - Front seul : `npm install` (première fois), puis `npm run build` : vérification des types (`tsc`), puis compilation (`build.ts`, esbuild) dans `CommuneApp/wwwroot/app` (versionné : l'application démarre aussi sans Node.js). Node.js 22.18 ou plus.
-- **Avant de commiter `wwwroot/app`** : `npm run build` (le mode surveillance ajoute dans `main.js` le code de rechargement de la page ; `npm run build` le retire).
+- Pour une page `.ts` seule, l'application peut rester lancée : `npm run build`, puis recharger la page du navigateur.
 
 ## Organisation
 
@@ -45,13 +42,14 @@ page('commune/commune-liste', 'Communes', CommuneListe),
 
 | Fonction | Équivalent du framework | Ce qu'on décrit |
 |---|---|---|
-| `pageListe({...})` | `PageRecherche` | `titre` (aussi nom du fichier exporté), `texte`, `boutons`, `remarque`, `classe`, `criteres`, `colonnes` (7 au plus), `liens`, `somme`, `ordre` |
+| `pageListe({...})` | `PageRecherche` | `titre` (aussi nom du fichier exporté), `texte`, `boutons`, `remarque`, `classe`, `criteres`, `filtres` (critères fixes), `colonnes` (7 au plus), `liens`, `somme`, `ordre` |
 | `pageSaisie({...})` | `PageInsert` + `apresTarif` | `titre`, `titreModif`, `classe`, `nomtable`, `champs`, `caches`, `retour` (fiche) ou `apres` (page) |
-| `pageFiche({...})` | `PageConsulte` | `titre`, `classe`, `retour`, `libelles`, `masques`, `liens`, `voir`, `resume`, `modifier`, `supprimer`, `boutons`, `listes` |
+| `pageSaisieLignes({...})` | `PageInsertMultiple` + `apresMultiple` | document à lignes (facture, bon de commande) : `titre`, `titreModif`, `classe`, `champs` (en-tête), `lignes` (`classe`, `liaison`, `champs`, `calculs`, `totaux`, `fixes`), `depart`, `question`, `retour` |
+| `pageFiche({...})` | `PageConsulte` | `titre`, `classe`, `retour`, `libelles` ou `champs` (seulement ceux-là, dans l'ordre), `masques`, `liens`, `bandeau`, `voir`, `resume`, `modifier`, `supprimer`, `modifiable`, `boutons`, `listes`, `onglets` |
 | `ongletListe({...})` | liste d'un onglet de fiche | `classe`, `filtres: (id) => ({ eq_id_personne: id })`, `colonnes`, `vide`, `aide`, `outils` |
 | `onglet(code, libelle, contenu)` | onglet `&tab=code` | une fonction `(id) => affichage`, ou un `ongletListe(...)` |
 
-Aides : `bouton(libelle, page, params)`, `suppression(classe, question, retour)`, `liste(libelle, classe, colonne)` (liste déroulante chargée depuis une classe : en saisie, ou en critère de filtre avec « Tous » en tête et un filtre égal), `choix(libelle, [valeur, libelle]...)` (choix écrits dans le code), `intervalle('Date du', 'au')`. Explications détaillées : `tuto.md`, section 4.3.
+Aides : `bouton(libelle, page, params)`, `suppression(classe, question, retour)`, `validation(libelle, classe, question, si)`, `annulation(...)`, `methode(libelle, classe, nomMethode, question, si)` (boutons d'état d'une fiche), `liste(libelle, classe, colonne)` (liste déroulante chargée depuis une classe : en saisie, ou en critère de filtre avec « Tous » en tête et un filtre égal), `choix(libelle, [valeur, libelle]...)` (choix écrits dans le code), `intervalle('Date du', 'au')`. Explications détaillées : `tuto.md`, section 4.3.
 
 ### 2. Page écrite en TypeScript
 
@@ -101,7 +99,10 @@ Les enfants sont des textes, des nombres, des éléments ou des tableaux d'enfan
 | `tableau({ colonnes, liens }, lignes, { vide, condense })` | tableau simple |
 | `await onglets(liste, id)` | onglets d'une fiche (`&tab=`) |
 | `await formulaire(pageSaisie, id?, defauts?)` | formulaire complet (`PageInsert` + enregistrement) |
+| `await formulaireLignes(pageSaisieLignes, id?, params)` | formulaire d'un document à lignes, dans une page écrite en TypeScript |
+| `await formulaireAction({ champs, libelle, action, apres })` | formulaire libre, envoyé à une méthode métier |
 | `champs(rendus, valeurs)` | champs seuls (formulaire en plusieurs parties) |
+| `grouper`, `parMois`, `somme`, `repartition`, `await graphiqueMois(series)` | pages d'analyse : regroupements, tableau avec barres, graphique par mois |
 | `naviguer(page, params)`, `recharger()` | ouvrir une page, réafficher la page |
 | `apresAffichage(f)`, `enQuittant(f)` | carte ou graphique : créé une fois la page à l'écran, libéré en la quittant |
 

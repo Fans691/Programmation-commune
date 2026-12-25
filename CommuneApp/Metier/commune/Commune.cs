@@ -1,7 +1,9 @@
 using System;
 using JavaCompat;
 using bean;
+using commerce;
 using CGenUtil = bean.CGenUtil;
+using ClassMAPTable = bean.ClassMAPTable;
 using Fokotany = fokotany.Fokotany;
 
 namespace commune
@@ -47,10 +49,31 @@ namespace commune
             controlerCommune(c);
         }
 
-        // modification
+        // la commune recoit sa caisse, a son nom : « Caisse Commune Antananarivo » (actes payes, ventes, achats)
+        public override ClassMAPTable createObject(string u, Connection c) {
+            base.createObject(u, c);
+            caisse.Caisse.deLaCommune(id, u, c);
+            return this;
+        }
+
+        // Ventes, achats, stock et caisses : une seule operation a la fois par commune. La ligne de la commune est verrouillee
+        // jusqu'a la fin de la transaction ; une operation simultanee attend, puis relit des quantites et des soldes a jour.
+        public static void verrouiller(string id, Connection c) {
+            using (PreparedStatement ps = c.prepareStatement("SELECT ID FROM COMMUNE WHERE ID = ? FOR UPDATE")) {
+                ps.setString(1, id);
+                ResultSet rs = ps.executeQuery();
+                bool trouvee = rs.next();
+                rs.close();
+                if (!trouvee) throw new Exception("Commune introuvable : " + id);
+            }
+        }
+
+        // modification ; la caisse de la commune suit son nom
         public override int updateObject(string u, Connection c) {
             controlerCommune(c);
-            return base.updateObject(u, c);
+            int r = base.updateObject(u, c);
+            caisse.Caisse.renommer(this, u, c);
+            return r;
         }
 
         public virtual void controlerCommune(Connection c) {
@@ -67,6 +90,16 @@ namespace commune
             Fokotany[] fokontany = (Fokotany[]) CGenUtil.rechercher(new Fokotany(), null, null, c, " and id_commune = '" + id + "'");
             if (fokontany.Length > 0) {
                 throw new Exception("La commune a " + fokontany.Length + " fokontany : supprimez-les avant la commune");
+            }
+            // ventes, achats et stock (la base les supprimerait avec la commune)
+            Document[] documents = { new vente.Facture(), new vente.Commande(), new achat.Demande(), new achat.Commande(), new achat.Facture(), new stock.Bon() };
+            foreach (Document d in documents) {
+                if (CGenUtil.rechercher(d, null, null, c, " and id_commune = '" + id + "' and rownum = 1").Length > 0) {
+                    throw new Exception("La commune a des ventes, des achats ou du stock : elle ne peut pas etre supprimee");
+                }
+            }
+            if (CGenUtil.rechercher(new caisse.Journal(), null, null, c, " and id_commune = '" + id + "' and rownum = 1").Length > 0) {
+                throw new Exception("La commune a des mouvements de caisse : elle ne peut pas etre supprimee");
             }
         }
 

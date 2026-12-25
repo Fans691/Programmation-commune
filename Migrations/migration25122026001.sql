@@ -1,0 +1,1000 @@
+-- ============================================================
+-- MIGRATION 25/12/2026 n°001 : VENTES, ACHATS, STOCK ET TRESORERIE DE LA COMMUNE
+--   Inspire des modules Vente et Achat de Cinema, adapte a une commune et simplifie.
+--
+--   VENTES : client -> devis / commande (VENTE_COMMANDE) -> facture (VENTE_FACTURE) -> livraison -> paiements -> avoir
+--   ACHATS : demande d'achat (ACHAT_DEMANDE) -> bon de commande (ACHAT_COMMANDE) -> reception
+--            -> facture du fournisseur (ACHAT_FACTURE) -> paiements -> avoir
+--   COMMUN : articles et services (ARTICLE), stock (STOCK_BON), caisses (CAISSE_COMMUNE, CAISSE_MOUVEMENT)
+--
+-- Principes
+--   * Chaque document appartient a une commune (ID_COMMUNE) : son stock, ses caisses, ses numeros.
+--   * Rien n'est compte deux fois : le stock, les quantites restantes (a commander, a recevoir, a facturer, a livrer),
+--     les montants payes et restants sont calcules par des VUES, jamais ranges dans une colonne a tenir a jour.
+--   * Une livraison, une reception, un retour ou un inventaire est un BON DE STOCK (STOCK_BON, TYPE_BON) :
+--     le meme enregistrement sert de document et de mouvement de stock (dans Cinema : deux documents a rapprocher).
+--   * Un avoir est une facture en sens inverse : TYPE_FACTURE = 'AVOIR', rattachee a ID_FACTURE_ORIGINE.
+--   * Un paiement est un mouvement de caisse rattache a sa facture. Les actes payes entrent dans la caisse principale
+--     de la commune (vue TRESORERIE_JOURNAL) : un seul budget pour les actes, les ventes et les achats.
+--   * ETAT comme pour les actes : 1 = cree (modifiable), 11 = valide, 0 = annule.
+--   * Montants d'une ligne : ariary entiers, calcules a l'enregistrement et figes (commerce.LigneDocument).
+--   * Tables prefixees VENTE_, ACHAT_, STOCK_, CAISSE_ : CLIENT, VENTE, FOURNISSEUR, CAISSE... sont des tables de Cinema.
+--   * Une commune supprimee emporte ses documents (remise a zero) ; l'application refuse de supprimer une commune
+--     qui en a (commune.Commune.controlerDelete).
+-- Script REJOUABLE. Prerequis : migrations 10122026001 a 14122026005.
+-- ============================================================
+
+SET SQLBLANKLINES ON
+SET DEFINE OFF
+
+DECLARE
+    PROCEDURE ddl(p_sql VARCHAR2) IS
+    BEGIN
+        EXECUTE IMMEDIATE p_sql;
+    EXCEPTION
+        WHEN OTHERS THEN
+            -- objet, colonne, contrainte ou index deja present
+            IF SQLCODE NOT IN (-955, -1430, -2260, -2261, -2264, -2275, -1408, -1442) THEN RAISE; END IF;
+    END;
+
+    -- sequence SEQ_<TABLE> et fonction GETSEQ_<TABLE> (preparePk du framework)
+    PROCEDURE cle(p_table VARCHAR2) IS
+    BEGIN
+        ddl('CREATE SEQUENCE SEQ_' || p_table || ' START WITH 1 INCREMENT BY 1');
+        EXECUTE IMMEDIATE 'CREATE OR REPLACE FUNCTION GETSEQ_' || p_table || ' RETURN NUMBER IS RETOUR NUMBER; '
+            || 'BEGIN SELECT SEQ_' || p_table || '.NEXTVAL INTO RETOUR FROM DUAL; RETURN RETOUR; END;';
+    END;
+BEGIN
+    -- ========================================================
+    -- 1. ARTICLES ET SERVICES (vendus et / ou achetes)
+    -- ========================================================
+    ddl('CREATE TABLE ARTICLE_CATEGORIE (
+            ID          VARCHAR2(36) PRIMARY KEY,
+            NOM         VARCHAR2(100) NOT NULL,
+            DESCRIPTION VARCHAR2(255),
+            CONSTRAINT UQ_ART_CATEGORIE UNIQUE (NOM)
+        )');
+
+    -- EST_STOCKE : 1 = article suivi en stock, 0 = service (location de salle, entretien...)
+    -- USAGE_ARTICLE : propose dans les ventes, dans les achats, ou les deux
+    ddl('CREATE TABLE ARTICLE (
+            ID            VARCHAR2(36) PRIMARY KEY,
+            CODE          VARCHAR2(30) NOT NULL,
+            LIBELLE       VARCHAR2(150) NOT NULL,
+            ID_CATEGORIE  VARCHAR2(36) NOT NULL,
+            UNITE         VARCHAR2(30) DEFAULT ''Piece'' NOT NULL,
+            EST_STOCKE    NUMBER(1) DEFAULT 1 NOT NULL,
+            USAGE_ARTICLE VARCHAR2(10) DEFAULT ''LES_DEUX'' NOT NULL,
+            PRIX_ACHAT    NUMBER(14,2) DEFAULT 0 NOT NULL,
+            PRIX_VENTE    NUMBER(14,2) DEFAULT 0 NOT NULL,
+            TVA           NUMBER(5,2) DEFAULT 0 NOT NULL,
+            SEUIL_ALERTE  NUMBER(12,3) DEFAULT 0 NOT NULL,
+            ACTIF         NUMBER(1) DEFAULT 1 NOT NULL,
+            DESCRIPTION   VARCHAR2(500),
+            CONSTRAINT UQ_ART_CODE      UNIQUE (CODE),
+            CONSTRAINT FK_ART_CATEGORIE FOREIGN KEY (ID_CATEGORIE) REFERENCES ARTICLE_CATEGORIE(ID),
+            CONSTRAINT CK_ART_STOCKE    CHECK (EST_STOCKE IN (0, 1)),
+            CONSTRAINT CK_ART_USAGE     CHECK (USAGE_ARTICLE IN (''VENTE'', ''ACHAT'', ''LES_DEUX'')),
+            CONSTRAINT CK_ART_PRIX      CHECK (PRIX_ACHAT >= 0 AND PRIX_VENTE >= 0),
+            CONSTRAINT CK_ART_TVA       CHECK (TVA BETWEEN 0 AND 100),
+            CONSTRAINT CK_ART_ACTIF     CHECK (ACTIF IN (0, 1))
+        )');
+
+    -- ========================================================
+    -- 2. VENTES
+    -- ========================================================
+    -- client : habitant du registre (ID_PERSONNE) ou organisme exterieur
+    ddl('CREATE TABLE VENTE_CLIENT (
+            ID          VARCHAR2(36) PRIMARY KEY,
+            NOM         VARCHAR2(150) NOT NULL,
+            TYPE_CLIENT VARCHAR2(20) DEFAULT ''PARTICULIER'' NOT NULL,
+            ID_PERSONNE VARCHAR2(36),
+            NIF         VARCHAR2(30),
+            STAT        VARCHAR2(30),
+            ADRESSE     VARCHAR2(255),
+            TELEPHONE   VARCHAR2(50),
+            EMAIL       VARCHAR2(100),
+            ACTIF       NUMBER(1) DEFAULT 1 NOT NULL,
+            CONSTRAINT UQ_VCL_PERSONNE UNIQUE (ID_PERSONNE),
+            CONSTRAINT FK_VCL_PERSONNE FOREIGN KEY (ID_PERSONNE) REFERENCES PERSONNE(ID) ON DELETE SET NULL,
+            CONSTRAINT CK_VCL_TYPE     CHECK (TYPE_CLIENT IN (''PARTICULIER'', ''ENTREPRISE'', ''ASSOCIATION'', ''ADMINISTRATION'')),
+            CONSTRAINT CK_VCL_ACTIF    CHECK (ACTIF IN (0, 1))
+        )');
+
+    -- devis (ETAT 1) qui devient commande une fois confirme (ETAT 11)
+    ddl('CREATE TABLE VENTE_COMMANDE (
+            ID            VARCHAR2(36) PRIMARY KEY,
+            NUMERO        VARCHAR2(30) NOT NULL,
+            ID_COMMUNE    VARCHAR2(36) NOT NULL,
+            ID_CLIENT     VARCHAR2(36) NOT NULL,
+            DATE_COMMANDE DATE NOT NULL,
+            DATE_VALIDITE DATE,
+            REMARQUE      VARCHAR2(500),
+            ETAT          NUMBER(2) DEFAULT 1 NOT NULL,
+            IDUSER        VARCHAR2(50),
+            CONSTRAINT UQ_VCO_NUMERO  UNIQUE (ID_COMMUNE, NUMERO),
+            CONSTRAINT FK_VCO_COMMUNE FOREIGN KEY (ID_COMMUNE) REFERENCES COMMUNE(ID) ON DELETE CASCADE,
+            CONSTRAINT FK_VCO_CLIENT  FOREIGN KEY (ID_CLIENT)  REFERENCES VENTE_CLIENT(ID),
+            CONSTRAINT CK_VCO_ETAT    CHECK (ETAT IN (0, 1, 11))
+        )');
+
+    ddl('CREATE TABLE VENTE_COMMANDE_LIGNE (
+            ID            VARCHAR2(36) PRIMARY KEY,
+            ID_COMMANDE   VARCHAR2(36) NOT NULL,
+            ID_ARTICLE    VARCHAR2(36) NOT NULL,
+            DESIGNATION   VARCHAR2(255),
+            QUANTITE      NUMBER(12,3) NOT NULL,
+            PRIX_UNITAIRE NUMBER(14,2) DEFAULT 0 NOT NULL,
+            REMISE        NUMBER(5,2) DEFAULT 0 NOT NULL,
+            TVA           NUMBER(5,2) DEFAULT 0 NOT NULL,
+            MONTANT_HT    NUMBER(16) DEFAULT 0 NOT NULL,
+            MONTANT_TVA   NUMBER(16) DEFAULT 0 NOT NULL,
+            MONTANT_TTC   NUMBER(16) DEFAULT 0 NOT NULL,
+            CONSTRAINT FK_VCOL_COMMANDE FOREIGN KEY (ID_COMMANDE) REFERENCES VENTE_COMMANDE(ID) ON DELETE CASCADE,
+            CONSTRAINT FK_VCOL_ARTICLE  FOREIGN KEY (ID_ARTICLE)  REFERENCES ARTICLE(ID),
+            CONSTRAINT CK_VCOL_VALEURS  CHECK (QUANTITE > 0 AND PRIX_UNITAIRE >= 0 AND REMISE BETWEEN 0 AND 100 AND TVA BETWEEN 0 AND 100)
+        )');
+
+    -- facture ou avoir ; NUMERO attribue a la validation (suite continue, sans trou) : vide pour un brouillon
+    -- RETOUR_STOCK (avoir) : 1 = la marchandise livree revient en stock
+    ddl('CREATE TABLE VENTE_FACTURE (
+            ID                 VARCHAR2(36) PRIMARY KEY,
+            TYPE_FACTURE       VARCHAR2(10) DEFAULT ''FACTURE'' NOT NULL,
+            NUMERO             VARCHAR2(30),
+            ID_COMMUNE         VARCHAR2(36) NOT NULL,
+            ID_CLIENT          VARCHAR2(36) NOT NULL,
+            DATE_FACTURE       DATE NOT NULL,
+            DATE_ECHEANCE      DATE,
+            ID_COMMANDE        VARCHAR2(36),
+            ID_FACTURE_ORIGINE VARCHAR2(36),
+            RETOUR_STOCK       NUMBER(1) DEFAULT 0 NOT NULL,
+            REMARQUE           VARCHAR2(500),
+            ETAT               NUMBER(2) DEFAULT 1 NOT NULL,
+            IDUSER             VARCHAR2(50),
+            CONSTRAINT FK_VFA_COMMUNE  FOREIGN KEY (ID_COMMUNE)         REFERENCES COMMUNE(ID) ON DELETE CASCADE,
+            CONSTRAINT FK_VFA_CLIENT   FOREIGN KEY (ID_CLIENT)          REFERENCES VENTE_CLIENT(ID),
+            CONSTRAINT FK_VFA_COMMANDE FOREIGN KEY (ID_COMMANDE)        REFERENCES VENTE_COMMANDE(ID),
+            CONSTRAINT FK_VFA_ORIGINE  FOREIGN KEY (ID_FACTURE_ORIGINE) REFERENCES VENTE_FACTURE(ID),
+            CONSTRAINT CK_VFA_TYPE     CHECK ((TYPE_FACTURE = ''FACTURE'' AND ID_FACTURE_ORIGINE IS NULL)
+                                           OR (TYPE_FACTURE = ''AVOIR'' AND ID_FACTURE_ORIGINE IS NOT NULL)),
+            CONSTRAINT CK_VFA_NUMERO   CHECK (ETAT <> 11 OR NUMERO IS NOT NULL),
+            CONSTRAINT CK_VFA_ETAT     CHECK (ETAT IN (0, 1, 11))
+        )');
+    ddl('CREATE UNIQUE INDEX UQ_VFA_NUMERO ON VENTE_FACTURE (CASE WHEN NUMERO IS NOT NULL THEN ID_COMMUNE END, NUMERO)');
+
+    -- ID_COMMANDE_LIGNE : ligne de commande facturee ; ID_LIGNE_ORIGINE : ligne de facture mise en avoir
+    ddl('CREATE TABLE VENTE_FACTURE_LIGNE (
+            ID                VARCHAR2(36) PRIMARY KEY,
+            ID_FACTURE        VARCHAR2(36) NOT NULL,
+            ID_ARTICLE        VARCHAR2(36) NOT NULL,
+            DESIGNATION       VARCHAR2(255),
+            QUANTITE          NUMBER(12,3) NOT NULL,
+            PRIX_UNITAIRE     NUMBER(14,2) DEFAULT 0 NOT NULL,
+            REMISE            NUMBER(5,2) DEFAULT 0 NOT NULL,
+            TVA               NUMBER(5,2) DEFAULT 0 NOT NULL,
+            MONTANT_HT        NUMBER(16) DEFAULT 0 NOT NULL,
+            MONTANT_TVA       NUMBER(16) DEFAULT 0 NOT NULL,
+            MONTANT_TTC       NUMBER(16) DEFAULT 0 NOT NULL,
+            ID_COMMANDE_LIGNE VARCHAR2(36),
+            ID_LIGNE_ORIGINE  VARCHAR2(36),
+            CONSTRAINT FK_VFAL_FACTURE  FOREIGN KEY (ID_FACTURE)        REFERENCES VENTE_FACTURE(ID) ON DELETE CASCADE,
+            CONSTRAINT FK_VFAL_ARTICLE  FOREIGN KEY (ID_ARTICLE)        REFERENCES ARTICLE(ID),
+            CONSTRAINT FK_VFAL_COMMANDE FOREIGN KEY (ID_COMMANDE_LIGNE) REFERENCES VENTE_COMMANDE_LIGNE(ID),
+            CONSTRAINT FK_VFAL_ORIGINE  FOREIGN KEY (ID_LIGNE_ORIGINE)  REFERENCES VENTE_FACTURE_LIGNE(ID),
+            CONSTRAINT CK_VFAL_VALEURS  CHECK (QUANTITE > 0 AND PRIX_UNITAIRE >= 0 AND REMISE BETWEEN 0 AND 100 AND TVA BETWEEN 0 AND 100)
+        )');
+
+    -- ========================================================
+    -- 3. ACHATS
+    -- ========================================================
+    ddl('CREATE TABLE ACHAT_FOURNISSEUR (
+            ID              VARCHAR2(36) PRIMARY KEY,
+            NOM             VARCHAR2(150) NOT NULL,
+            NIF             VARCHAR2(30),
+            STAT            VARCHAR2(30),
+            ADRESSE         VARCHAR2(255),
+            TELEPHONE       VARCHAR2(50),
+            EMAIL           VARCHAR2(100),
+            CONTACT         VARCHAR2(150),
+            COMPTE_BANCAIRE VARCHAR2(50),
+            ACTIF           NUMBER(1) DEFAULT 1 NOT NULL,
+            CONSTRAINT UQ_AFO_NOM   UNIQUE (NOM),
+            CONSTRAINT CK_AFO_ACTIF CHECK (ACTIF IN (0, 1))
+        )');
+
+    -- demande d'achat d'un service de la commune : 1 = a approuver, 11 = approuvee, 0 = refusee
+    ddl('CREATE TABLE ACHAT_DEMANDE (
+            ID                VARCHAR2(36) PRIMARY KEY,
+            NUMERO            VARCHAR2(30) NOT NULL,
+            ID_COMMUNE        VARCHAR2(36) NOT NULL,
+            SERVICE_DEMANDEUR VARCHAR2(100) NOT NULL,
+            OBJET             VARCHAR2(255) NOT NULL,
+            DATE_DEMANDE      DATE NOT NULL,
+            DATE_BESOIN       DATE,
+            REMARQUE          VARCHAR2(500),
+            ETAT              NUMBER(2) DEFAULT 1 NOT NULL,
+            IDUSER            VARCHAR2(50),
+            CONSTRAINT UQ_ADE_NUMERO  UNIQUE (ID_COMMUNE, NUMERO),
+            CONSTRAINT FK_ADE_COMMUNE FOREIGN KEY (ID_COMMUNE) REFERENCES COMMUNE(ID) ON DELETE CASCADE,
+            CONSTRAINT CK_ADE_ETAT    CHECK (ETAT IN (0, 1, 11))
+        )');
+
+    -- PRIX_UNITAIRE, MONTANT_HT : estimation du demandeur
+    ddl('CREATE TABLE ACHAT_DEMANDE_LIGNE (
+            ID            VARCHAR2(36) PRIMARY KEY,
+            ID_DEMANDE    VARCHAR2(36) NOT NULL,
+            ID_ARTICLE    VARCHAR2(36) NOT NULL,
+            DESIGNATION   VARCHAR2(255),
+            QUANTITE      NUMBER(12,3) NOT NULL,
+            PRIX_UNITAIRE NUMBER(14,2) DEFAULT 0 NOT NULL,
+            MONTANT_HT    NUMBER(16) DEFAULT 0 NOT NULL,
+            CONSTRAINT FK_ADEL_DEMANDE FOREIGN KEY (ID_DEMANDE) REFERENCES ACHAT_DEMANDE(ID) ON DELETE CASCADE,
+            CONSTRAINT FK_ADEL_ARTICLE FOREIGN KEY (ID_ARTICLE) REFERENCES ARTICLE(ID),
+            CONSTRAINT CK_ADEL_VALEURS CHECK (QUANTITE > 0 AND PRIX_UNITAIRE >= 0)
+        )');
+
+    -- bon de commande envoye au fournisseur
+    ddl('CREATE TABLE ACHAT_COMMANDE (
+            ID             VARCHAR2(36) PRIMARY KEY,
+            NUMERO         VARCHAR2(30) NOT NULL,
+            ID_COMMUNE     VARCHAR2(36) NOT NULL,
+            ID_FOURNISSEUR VARCHAR2(36) NOT NULL,
+            ID_DEMANDE     VARCHAR2(36),
+            DATE_COMMANDE  DATE NOT NULL,
+            DATE_LIVRAISON DATE,
+            REMARQUE       VARCHAR2(500),
+            ETAT           NUMBER(2) DEFAULT 1 NOT NULL,
+            IDUSER         VARCHAR2(50),
+            CONSTRAINT UQ_ACO_NUMERO      UNIQUE (ID_COMMUNE, NUMERO),
+            CONSTRAINT FK_ACO_COMMUNE     FOREIGN KEY (ID_COMMUNE)     REFERENCES COMMUNE(ID) ON DELETE CASCADE,
+            CONSTRAINT FK_ACO_FOURNISSEUR FOREIGN KEY (ID_FOURNISSEUR) REFERENCES ACHAT_FOURNISSEUR(ID),
+            CONSTRAINT FK_ACO_DEMANDE     FOREIGN KEY (ID_DEMANDE)     REFERENCES ACHAT_DEMANDE(ID),
+            CONSTRAINT CK_ACO_ETAT        CHECK (ETAT IN (0, 1, 11))
+        )');
+
+    ddl('CREATE TABLE ACHAT_COMMANDE_LIGNE (
+            ID               VARCHAR2(36) PRIMARY KEY,
+            ID_COMMANDE      VARCHAR2(36) NOT NULL,
+            ID_ARTICLE       VARCHAR2(36) NOT NULL,
+            DESIGNATION      VARCHAR2(255),
+            QUANTITE         NUMBER(12,3) NOT NULL,
+            PRIX_UNITAIRE    NUMBER(14,2) DEFAULT 0 NOT NULL,
+            REMISE           NUMBER(5,2) DEFAULT 0 NOT NULL,
+            TVA              NUMBER(5,2) DEFAULT 0 NOT NULL,
+            MONTANT_HT       NUMBER(16) DEFAULT 0 NOT NULL,
+            MONTANT_TVA      NUMBER(16) DEFAULT 0 NOT NULL,
+            MONTANT_TTC      NUMBER(16) DEFAULT 0 NOT NULL,
+            ID_DEMANDE_LIGNE VARCHAR2(36),
+            CONSTRAINT FK_ACOL_COMMANDE FOREIGN KEY (ID_COMMANDE)      REFERENCES ACHAT_COMMANDE(ID) ON DELETE CASCADE,
+            CONSTRAINT FK_ACOL_ARTICLE  FOREIGN KEY (ID_ARTICLE)       REFERENCES ARTICLE(ID),
+            CONSTRAINT FK_ACOL_DEMANDE  FOREIGN KEY (ID_DEMANDE_LIGNE) REFERENCES ACHAT_DEMANDE_LIGNE(ID),
+            CONSTRAINT CK_ACOL_VALEURS  CHECK (QUANTITE > 0 AND PRIX_UNITAIRE >= 0 AND REMISE BETWEEN 0 AND 100 AND TVA BETWEEN 0 AND 100)
+        )');
+
+    -- facture recue (ou avoir) ; REFERENCE = numero de la facture du fournisseur : une seule fois par fournisseur
+    ddl('CREATE TABLE ACHAT_FACTURE (
+            ID                 VARCHAR2(36) PRIMARY KEY,
+            TYPE_FACTURE       VARCHAR2(10) DEFAULT ''FACTURE'' NOT NULL,
+            NUMERO             VARCHAR2(30) NOT NULL,
+            REFERENCE          VARCHAR2(60),
+            ID_COMMUNE         VARCHAR2(36) NOT NULL,
+            ID_FOURNISSEUR     VARCHAR2(36) NOT NULL,
+            DATE_FACTURE       DATE NOT NULL,
+            DATE_ECHEANCE      DATE,
+            ID_COMMANDE        VARCHAR2(36),
+            ID_FACTURE_ORIGINE VARCHAR2(36),
+            RETOUR_STOCK       NUMBER(1) DEFAULT 0 NOT NULL,
+            REMARQUE           VARCHAR2(500),
+            ETAT               NUMBER(2) DEFAULT 1 NOT NULL,
+            IDUSER             VARCHAR2(50),
+            CONSTRAINT UQ_AFA_NUMERO      UNIQUE (ID_COMMUNE, NUMERO),
+            CONSTRAINT FK_AFA_COMMUNE     FOREIGN KEY (ID_COMMUNE)         REFERENCES COMMUNE(ID) ON DELETE CASCADE,
+            CONSTRAINT FK_AFA_FOURNISSEUR FOREIGN KEY (ID_FOURNISSEUR)     REFERENCES ACHAT_FOURNISSEUR(ID),
+            CONSTRAINT FK_AFA_COMMANDE    FOREIGN KEY (ID_COMMANDE)        REFERENCES ACHAT_COMMANDE(ID),
+            CONSTRAINT FK_AFA_ORIGINE     FOREIGN KEY (ID_FACTURE_ORIGINE) REFERENCES ACHAT_FACTURE(ID),
+            CONSTRAINT CK_AFA_TYPE        CHECK ((TYPE_FACTURE = ''FACTURE'' AND ID_FACTURE_ORIGINE IS NULL)
+                                              OR (TYPE_FACTURE = ''AVOIR'' AND ID_FACTURE_ORIGINE IS NOT NULL)),
+            CONSTRAINT CK_AFA_ETAT        CHECK (ETAT IN (0, 1, 11))
+        )');
+    ddl('CREATE UNIQUE INDEX UQ_AFA_REFERENCE ON ACHAT_FACTURE (
+            CASE WHEN TYPE_FACTURE = ''FACTURE'' AND ETAT > 0 AND REFERENCE IS NOT NULL THEN ID_FOURNISSEUR END,
+            CASE WHEN TYPE_FACTURE = ''FACTURE'' AND ETAT > 0 THEN UPPER(REFERENCE) END)');
+
+    ddl('CREATE TABLE ACHAT_FACTURE_LIGNE (
+            ID                VARCHAR2(36) PRIMARY KEY,
+            ID_FACTURE        VARCHAR2(36) NOT NULL,
+            ID_ARTICLE        VARCHAR2(36) NOT NULL,
+            DESIGNATION       VARCHAR2(255),
+            QUANTITE          NUMBER(12,3) NOT NULL,
+            PRIX_UNITAIRE     NUMBER(14,2) DEFAULT 0 NOT NULL,
+            REMISE            NUMBER(5,2) DEFAULT 0 NOT NULL,
+            TVA               NUMBER(5,2) DEFAULT 0 NOT NULL,
+            MONTANT_HT        NUMBER(16) DEFAULT 0 NOT NULL,
+            MONTANT_TVA       NUMBER(16) DEFAULT 0 NOT NULL,
+            MONTANT_TTC       NUMBER(16) DEFAULT 0 NOT NULL,
+            ID_COMMANDE_LIGNE VARCHAR2(36),
+            ID_LIGNE_ORIGINE  VARCHAR2(36),
+            CONSTRAINT FK_AFAL_FACTURE  FOREIGN KEY (ID_FACTURE)        REFERENCES ACHAT_FACTURE(ID) ON DELETE CASCADE,
+            CONSTRAINT FK_AFAL_ARTICLE  FOREIGN KEY (ID_ARTICLE)        REFERENCES ARTICLE(ID),
+            CONSTRAINT FK_AFAL_COMMANDE FOREIGN KEY (ID_COMMANDE_LIGNE) REFERENCES ACHAT_COMMANDE_LIGNE(ID),
+            CONSTRAINT FK_AFAL_ORIGINE  FOREIGN KEY (ID_LIGNE_ORIGINE)  REFERENCES ACHAT_FACTURE_LIGNE(ID),
+            CONSTRAINT CK_AFAL_VALEURS  CHECK (QUANTITE > 0 AND PRIX_UNITAIRE >= 0 AND REMISE BETWEEN 0 AND 100 AND TVA BETWEEN 0 AND 100)
+        )');
+
+    -- ========================================================
+    -- 4. STOCK : bons (livraison, reception, retours, ajustements) = mouvements de stock
+    -- ========================================================
+    -- TYPE_BON : LIVRAISON (facture client), RECEPTION (commande fournisseur, ou facture directe),
+    --            RETOUR_CLIENT / RETOUR_FOURNISSEUR (avoirs), ENTREE_DIVERSE, SORTIE_DIVERSE, INVENTAIRE (ajustements)
+    ddl('CREATE TABLE STOCK_BON (
+            ID                VARCHAR2(36) PRIMARY KEY,
+            NUMERO            VARCHAR2(30) NOT NULL,
+            TYPE_BON          VARCHAR2(20) NOT NULL,
+            ID_COMMUNE        VARCHAR2(36) NOT NULL,
+            DATE_BON          DATE NOT NULL,
+            ID_FACTURE_CLIENT VARCHAR2(36),
+            ID_COMMANDE_ACHAT VARCHAR2(36),
+            ID_FACTURE_ACHAT  VARCHAR2(36),
+            REFERENCE         VARCHAR2(60),
+            REMARQUE          VARCHAR2(500),
+            ETAT              NUMBER(2) DEFAULT 11 NOT NULL,
+            IDUSER            VARCHAR2(50),
+            CONSTRAINT UQ_SBO_NUMERO   UNIQUE (ID_COMMUNE, NUMERO),
+            CONSTRAINT FK_SBO_COMMUNE  FOREIGN KEY (ID_COMMUNE)        REFERENCES COMMUNE(ID) ON DELETE CASCADE,
+            CONSTRAINT FK_SBO_VENTE    FOREIGN KEY (ID_FACTURE_CLIENT) REFERENCES VENTE_FACTURE(ID),
+            CONSTRAINT FK_SBO_COMMANDE FOREIGN KEY (ID_COMMANDE_ACHAT) REFERENCES ACHAT_COMMANDE(ID),
+            CONSTRAINT FK_SBO_ACHAT    FOREIGN KEY (ID_FACTURE_ACHAT)  REFERENCES ACHAT_FACTURE(ID),
+            CONSTRAINT CK_SBO_TYPE     CHECK (TYPE_BON IN (''LIVRAISON'', ''RECEPTION'', ''RETOUR_CLIENT'', ''RETOUR_FOURNISSEUR'',
+                                                          ''ENTREE_DIVERSE'', ''SORTIE_DIVERSE'', ''INVENTAIRE'')),
+            CONSTRAINT CK_SBO_ETAT     CHECK (ETAT IN (0, 11))
+        )');
+
+    -- QUANTITE : quantite saisie (quantite comptee pour un inventaire) ; ENTREE / SORTIE : effet sur le stock (0 pour un service)
+    ddl('CREATE TABLE STOCK_BON_LIGNE (
+            ID                VARCHAR2(36) PRIMARY KEY,
+            ID_BON            VARCHAR2(36) NOT NULL,
+            ID_ARTICLE        VARCHAR2(36) NOT NULL,
+            DESIGNATION       VARCHAR2(255),
+            QUANTITE          NUMBER(12,3) NOT NULL,
+            ENTREE            NUMBER(12,3) DEFAULT 0 NOT NULL,
+            SORTIE            NUMBER(12,3) DEFAULT 0 NOT NULL,
+            PRIX_UNITAIRE     NUMBER(14,2) DEFAULT 0 NOT NULL,
+            ID_FACTURE_LIGNE  VARCHAR2(36),
+            ID_COMMANDE_LIGNE VARCHAR2(36),
+            CONSTRAINT FK_SBOL_BON      FOREIGN KEY (ID_BON)            REFERENCES STOCK_BON(ID) ON DELETE CASCADE,
+            CONSTRAINT FK_SBOL_ARTICLE  FOREIGN KEY (ID_ARTICLE)        REFERENCES ARTICLE(ID),
+            CONSTRAINT FK_SBOL_VENTE    FOREIGN KEY (ID_FACTURE_LIGNE)  REFERENCES VENTE_FACTURE_LIGNE(ID),
+            CONSTRAINT FK_SBOL_COMMANDE FOREIGN KEY (ID_COMMANDE_LIGNE) REFERENCES ACHAT_COMMANDE_LIGNE(ID),
+            CONSTRAINT CK_SBOL_VALEURS  CHECK (QUANTITE >= 0 AND ENTREE >= 0 AND SORTIE >= 0 AND PRIX_UNITAIRE >= 0)
+        )');
+
+    -- ========================================================
+    -- 5. TRESORERIE : caisses et mouvements d'argent
+    -- ========================================================
+    -- PRINCIPALE = 1 : une seule par commune, elle recoit aussi les actes payes
+    ddl('CREATE TABLE CAISSE_COMMUNE (
+            ID            VARCHAR2(36) PRIMARY KEY,
+            NOM           VARCHAR2(100) NOT NULL,
+            ID_COMMUNE    VARCHAR2(36) NOT NULL,
+            TYPE_CAISSE   VARCHAR2(20) DEFAULT ''ESPECES'' NOT NULL,
+            PRINCIPALE    NUMBER(1) DEFAULT 0 NOT NULL,
+            SOLDE_INITIAL NUMBER(16) DEFAULT 0 NOT NULL,
+            ACTIF         NUMBER(1) DEFAULT 1 NOT NULL,
+            CONSTRAINT UQ_CSE_NOM     UNIQUE (ID_COMMUNE, NOM),
+            CONSTRAINT FK_CSE_COMMUNE FOREIGN KEY (ID_COMMUNE) REFERENCES COMMUNE(ID) ON DELETE CASCADE,
+            CONSTRAINT CK_CSE_TYPE    CHECK (TYPE_CAISSE IN (''ESPECES'', ''BANQUE'', ''MOBILE_MONEY'')),
+            CONSTRAINT CK_CSE_SOLDE   CHECK (SOLDE_INITIAL >= 0),
+            CONSTRAINT CK_CSE_ACTIF   CHECK (PRINCIPALE IN (0, 1) AND ACTIF IN (0, 1))
+        )');
+    ddl('CREATE UNIQUE INDEX UQ_CSE_PRINCIPALE ON CAISSE_COMMUNE (CASE WHEN PRINCIPALE = 1 THEN ID_COMMUNE END)');
+
+    -- SENS : ENTREE ou SORTIE d'argent ; NATURE : VENTE, ACHAT (paiement d'une facture), AUTRE (operation diverse), VIREMENT
+    -- ID_MOUVEMENT_LIE : second mouvement d'un virement ou d'un avoir utilise (annules ensemble)
+    ddl('CREATE TABLE CAISSE_MOUVEMENT (
+            ID                VARCHAR2(36) PRIMARY KEY,
+            ID_CAISSE         VARCHAR2(36) NOT NULL,
+            DATE_MOUVEMENT    DATE NOT NULL,
+            SENS              VARCHAR2(10) NOT NULL,
+            NATURE            VARCHAR2(10) NOT NULL,
+            MONTANT           NUMBER(16) NOT NULL,
+            MODE_PAIEMENT     VARCHAR2(20) DEFAULT ''ESPECES'' NOT NULL,
+            REFERENCE         VARCHAR2(60),
+            LIBELLE           VARCHAR2(255) NOT NULL,
+            ID_FACTURE_CLIENT VARCHAR2(36),
+            ID_FACTURE_ACHAT  VARCHAR2(36),
+            ID_MOUVEMENT_LIE  VARCHAR2(36),
+            ETAT              NUMBER(2) DEFAULT 11 NOT NULL,
+            IDUSER            VARCHAR2(50),
+            CONSTRAINT FK_CMV_CAISSE  FOREIGN KEY (ID_CAISSE)         REFERENCES CAISSE_COMMUNE(ID) ON DELETE CASCADE,
+            CONSTRAINT FK_CMV_VENTE   FOREIGN KEY (ID_FACTURE_CLIENT) REFERENCES VENTE_FACTURE(ID),
+            CONSTRAINT FK_CMV_ACHAT   FOREIGN KEY (ID_FACTURE_ACHAT)  REFERENCES ACHAT_FACTURE(ID),
+            CONSTRAINT FK_CMV_LIE     FOREIGN KEY (ID_MOUVEMENT_LIE)  REFERENCES CAISSE_MOUVEMENT(ID),
+            CONSTRAINT CK_CMV_SENS    CHECK (SENS IN (''ENTREE'', ''SORTIE'')),
+            CONSTRAINT CK_CMV_NATURE  CHECK ((NATURE = ''VENTE'' AND ID_FACTURE_CLIENT IS NOT NULL)
+                                          OR (NATURE = ''ACHAT'' AND ID_FACTURE_ACHAT IS NOT NULL)
+                                          OR (NATURE IN (''AUTRE'', ''VIREMENT'') AND ID_FACTURE_CLIENT IS NULL AND ID_FACTURE_ACHAT IS NULL)),
+            CONSTRAINT CK_CMV_MODE    CHECK (MODE_PAIEMENT IN (''ESPECES'', ''CHEQUE'', ''VIREMENT'', ''MOBILE_MONEY'', ''AVOIR'')),
+            CONSTRAINT CK_CMV_MONTANT CHECK (MONTANT > 0),
+            CONSTRAINT CK_CMV_ETAT    CHECK (ETAT IN (0, 11))
+        )');
+
+    -- ========================================================
+    -- 6. INDEX DES LIENS (vues de suivi)
+    -- ========================================================
+    ddl('CREATE INDEX IX_VCOL_COMMANDE ON VENTE_COMMANDE_LIGNE (ID_COMMANDE)');
+    ddl('CREATE INDEX IX_VFA_CLIENT    ON VENTE_FACTURE (ID_CLIENT)');
+    ddl('CREATE INDEX IX_VFA_ORIGINE   ON VENTE_FACTURE (ID_FACTURE_ORIGINE)');
+    ddl('CREATE INDEX IX_VFAL_FACTURE  ON VENTE_FACTURE_LIGNE (ID_FACTURE)');
+    ddl('CREATE INDEX IX_VFAL_COMMANDE ON VENTE_FACTURE_LIGNE (ID_COMMANDE_LIGNE)');
+    ddl('CREATE INDEX IX_ADEL_DEMANDE  ON ACHAT_DEMANDE_LIGNE (ID_DEMANDE)');
+    ddl('CREATE INDEX IX_ACOL_COMMANDE ON ACHAT_COMMANDE_LIGNE (ID_COMMANDE)');
+    ddl('CREATE INDEX IX_ACOL_DEMANDE  ON ACHAT_COMMANDE_LIGNE (ID_DEMANDE_LIGNE)');
+    ddl('CREATE INDEX IX_AFA_FOURN     ON ACHAT_FACTURE (ID_FOURNISSEUR)');
+    ddl('CREATE INDEX IX_AFA_ORIGINE   ON ACHAT_FACTURE (ID_FACTURE_ORIGINE)');
+    ddl('CREATE INDEX IX_AFAL_FACTURE  ON ACHAT_FACTURE_LIGNE (ID_FACTURE)');
+    ddl('CREATE INDEX IX_AFAL_COMMANDE ON ACHAT_FACTURE_LIGNE (ID_COMMANDE_LIGNE)');
+    ddl('CREATE INDEX IX_SBOL_BON      ON STOCK_BON_LIGNE (ID_BON)');
+    ddl('CREATE INDEX IX_SBOL_ARTICLE  ON STOCK_BON_LIGNE (ID_ARTICLE)');
+    ddl('CREATE INDEX IX_SBOL_VENTE    ON STOCK_BON_LIGNE (ID_FACTURE_LIGNE)');
+    ddl('CREATE INDEX IX_SBOL_COMMANDE ON STOCK_BON_LIGNE (ID_COMMANDE_LIGNE)');
+    ddl('CREATE INDEX IX_CMV_CAISSE    ON CAISSE_MOUVEMENT (ID_CAISSE)');
+    ddl('CREATE INDEX IX_CMV_VENTE     ON CAISSE_MOUVEMENT (ID_FACTURE_CLIENT)');
+    ddl('CREATE INDEX IX_CMV_ACHAT     ON CAISSE_MOUVEMENT (ID_FACTURE_ACHAT)');
+
+    -- ========================================================
+    -- 7. CLES : SEQ_<TABLE> et GETSEQ_<TABLE>
+    -- ========================================================
+    cle('ARTICLE_CATEGORIE');
+    cle('ARTICLE');
+    cle('VENTE_CLIENT');
+    cle('VENTE_COMMANDE');
+    cle('VENTE_COMMANDE_LIGNE');
+    cle('VENTE_FACTURE');
+    cle('VENTE_FACTURE_LIGNE');
+    cle('ACHAT_FOURNISSEUR');
+    cle('ACHAT_DEMANDE');
+    cle('ACHAT_DEMANDE_LIGNE');
+    cle('ACHAT_COMMANDE');
+    cle('ACHAT_COMMANDE_LIGNE');
+    cle('ACHAT_FACTURE');
+    cle('ACHAT_FACTURE_LIGNE');
+    cle('STOCK_BON');
+    cle('STOCK_BON_LIGNE');
+    cle('CAISSE_COMMUNE');
+    cle('CAISSE_MOUVEMENT');
+END;
+/
+
+-- ============================================================
+-- 8. VUES DE CONSULTATION ET DE SUIVI
+--    TO_CHAR(UNISTR('...\00E9...')) : libelles accentues, quel que soit le jeu de caracteres de sqlplus
+-- ============================================================
+
+-- ---------- articles ----------
+CREATE OR REPLACE VIEW ARTICLE_LIB AS
+SELECT a.ID, a.CODE, a.LIBELLE, a.ID_CATEGORIE, a.UNITE, a.EST_STOCKE, a.USAGE_ARTICLE, a.PRIX_ACHAT, a.PRIX_VENTE, a.TVA,
+       a.SEUIL_ALERTE, a.ACTIF, a.DESCRIPTION,
+       c.NOM AS NOM_CATEGORIE,
+       a.LIBELLE || ' (' || a.CODE || ')' AS NOM_COMPLET,
+       CASE a.EST_STOCKE WHEN 1 THEN 'Article en stock' ELSE 'Service' END AS NATURE_LIB,
+       CASE a.USAGE_ARTICLE WHEN 'VENTE' THEN 'Vente' WHEN 'ACHAT' THEN 'Achat' ELSE 'Vente et achat' END AS USAGE_LIB,
+       CASE a.ACTIF WHEN 1 THEN 'Actif' ELSE TO_CHAR(UNISTR('Retir\00E9')) END AS ACTIF_LIB,
+       NVL(s.QUANTITE, 0) AS QUANTITE_STOCK
+FROM ARTICLE a
+JOIN ARTICLE_CATEGORIE c ON c.ID = a.ID_CATEGORIE
+LEFT JOIN (SELECT l.ID_ARTICLE, SUM(l.ENTREE - l.SORTIE) AS QUANTITE
+           FROM STOCK_BON_LIGNE l JOIN STOCK_BON b ON b.ID = l.ID_BON
+           WHERE b.ETAT = 11
+           GROUP BY l.ID_ARTICLE) s ON s.ID_ARTICLE = a.ID;
+
+-- ---------- bons de stock ----------
+CREATE OR REPLACE VIEW STOCK_BON_LIB AS
+SELECT b.ID, b.NUMERO, b.TYPE_BON, b.ID_COMMUNE, b.DATE_BON, b.ID_FACTURE_CLIENT, b.ID_COMMANDE_ACHAT, b.ID_FACTURE_ACHAT,
+       b.REFERENCE, b.REMARQUE, b.ETAT, b.IDUSER,
+       co.NOM AS NOM_COMMUNE,
+       CASE b.TYPE_BON
+            WHEN 'LIVRAISON' THEN 'Livraison'
+            WHEN 'RECEPTION' THEN TO_CHAR(UNISTR('R\00E9ception'))
+            WHEN 'RETOUR_CLIENT' THEN 'Retour du client'
+            WHEN 'RETOUR_FOURNISSEUR' THEN 'Retour au fournisseur'
+            WHEN 'ENTREE_DIVERSE' THEN TO_CHAR(UNISTR('Entr\00E9e diverse'))
+            WHEN 'SORTIE_DIVERSE' THEN 'Sortie diverse'
+            ELSE 'Inventaire' END AS TYPE_LIB,
+       COALESCE(cl.NOM, fc.NOM, ff.NOM) AS NOM_TIERS,
+       COALESCE(vf.NUMERO, ac.NUMERO, af.NUMERO) AS NUMERO_ORIGINE,
+       NVL(l.NB_ARTICLE, 0) AS NB_ARTICLE,
+       CASE b.ETAT WHEN 0 THEN TO_CHAR(UNISTR('Annul\00E9')) ELSE TO_CHAR(UNISTR('Valid\00E9')) END AS ETAT_LIB
+FROM STOCK_BON b
+JOIN COMMUNE co ON co.ID = b.ID_COMMUNE
+LEFT JOIN VENTE_FACTURE vf ON vf.ID = b.ID_FACTURE_CLIENT
+LEFT JOIN VENTE_CLIENT cl ON cl.ID = vf.ID_CLIENT
+LEFT JOIN ACHAT_COMMANDE ac ON ac.ID = b.ID_COMMANDE_ACHAT
+LEFT JOIN ACHAT_FOURNISSEUR fc ON fc.ID = ac.ID_FOURNISSEUR
+LEFT JOIN ACHAT_FACTURE af ON af.ID = b.ID_FACTURE_ACHAT
+LEFT JOIN ACHAT_FOURNISSEUR ff ON ff.ID = af.ID_FOURNISSEUR
+LEFT JOIN (SELECT ID_BON, COUNT(*) AS NB_ARTICLE FROM STOCK_BON_LIGNE GROUP BY ID_BON) l ON l.ID_BON = b.ID;
+
+-- lignes des bons = mouvements de stock (un bon annule reste visible, sans effet : ENTREE et SORTIE a 0)
+-- ID_FACTURE_CLIENT, ID_COMMANDE_ACHAT : facture livree (ou reprise par un avoir), bon de commande recu
+CREATE OR REPLACE VIEW STOCK_BON_LIGNE_LIB AS
+SELECT l.ID, l.ID_BON, l.ID_ARTICLE, l.DESIGNATION, l.QUANTITE,
+       CASE b.ETAT WHEN 11 THEN l.ENTREE ELSE 0 END AS ENTREE,
+       CASE b.ETAT WHEN 11 THEN l.SORTIE ELSE 0 END AS SORTIE,
+       l.PRIX_UNITAIRE, l.ID_FACTURE_LIGNE, l.ID_COMMANDE_LIGNE,
+       vl.ID_FACTURE AS ID_FACTURE_CLIENT, cl.ID_COMMANDE AS ID_COMMANDE_ACHAT,
+       a.CODE AS CODE_ARTICLE, a.LIBELLE AS NOM_ARTICLE, a.UNITE, a.EST_STOCKE, c.NOM AS NOM_CATEGORIE,
+       b.NUMERO, b.TYPE_BON, b.TYPE_LIB, b.DATE_BON, b.ID_COMMUNE, b.NOM_COMMUNE, b.NOM_TIERS, b.REMARQUE, b.ETAT, b.ETAT_LIB
+FROM STOCK_BON_LIGNE l
+JOIN STOCK_BON_LIB b ON b.ID = l.ID_BON
+JOIN ARTICLE a ON a.ID = l.ID_ARTICLE
+JOIN ARTICLE_CATEGORIE c ON c.ID = a.ID_CATEGORIE
+LEFT JOIN VENTE_FACTURE_LIGNE vl ON vl.ID = l.ID_FACTURE_LIGNE
+LEFT JOIN ACHAT_COMMANDE_LIGNE cl ON cl.ID = l.ID_COMMANDE_LIGNE;
+
+-- ---------- factures clients ----------
+-- QUANTITE_AVOIR   : deja reprise par des avoirs ; RESTE_AVOIR : encore facturee (peut etre mise en avoir)
+-- QUANTITE_LIVREE  : livraisons moins retours ; RESTE_A_LIVRER : articles stockes d'une facture validee
+CREATE OR REPLACE VIEW VENTE_FACTURE_LIGNE_LIB AS
+SELECT l.ID, l.ID_FACTURE, l.ID_ARTICLE, l.DESIGNATION, l.QUANTITE, l.PRIX_UNITAIRE, l.REMISE, l.TVA,
+       l.MONTANT_HT, l.MONTANT_TVA, l.MONTANT_TTC, l.ID_COMMANDE_LIGNE, l.ID_LIGNE_ORIGINE,
+       a.CODE AS CODE_ARTICLE, a.LIBELLE AS NOM_ARTICLE, a.UNITE, a.EST_STOCKE, c.NOM AS NOM_CATEGORIE,
+       f.TYPE_FACTURE, f.NUMERO, f.DATE_FACTURE, f.ETAT, f.ID_COMMUNE, f.ID_CLIENT, cl.NOM AS NOM_CLIENT,
+       CASE f.TYPE_FACTURE WHEN 'AVOIR' THEN -l.QUANTITE ELSE l.QUANTITE END AS QUANTITE_NETTE,
+       CASE f.TYPE_FACTURE WHEN 'AVOIR' THEN -l.MONTANT_TTC ELSE l.MONTANT_TTC END AS MONTANT_NET,
+       NVL(av.QUANTITE, 0) AS QUANTITE_AVOIR,
+       CASE f.TYPE_FACTURE WHEN 'FACTURE' THEN l.QUANTITE - NVL(av.QUANTITE, 0) ELSE 0 END AS RESTE_AVOIR,
+       NVL(lv.QUANTITE, 0) AS QUANTITE_LIVREE,
+       CASE WHEN a.EST_STOCKE = 1 AND f.TYPE_FACTURE = 'FACTURE' AND f.ETAT = 11
+            THEN GREATEST(l.QUANTITE - NVL(av.QUANTITE, 0) - NVL(lv.QUANTITE, 0), 0) ELSE 0 END AS RESTE_A_LIVRER
+FROM VENTE_FACTURE_LIGNE l
+JOIN VENTE_FACTURE f ON f.ID = l.ID_FACTURE
+JOIN VENTE_CLIENT cl ON cl.ID = f.ID_CLIENT
+JOIN ARTICLE a ON a.ID = l.ID_ARTICLE
+JOIN ARTICLE_CATEGORIE c ON c.ID = a.ID_CATEGORIE
+LEFT JOIN (SELECT al.ID_LIGNE_ORIGINE, SUM(al.QUANTITE) AS QUANTITE
+           FROM VENTE_FACTURE_LIGNE al JOIN VENTE_FACTURE af ON af.ID = al.ID_FACTURE
+           WHERE af.TYPE_FACTURE = 'AVOIR' AND af.ETAT = 11
+           GROUP BY al.ID_LIGNE_ORIGINE) av ON av.ID_LIGNE_ORIGINE = l.ID
+LEFT JOIN (SELECT bl.ID_FACTURE_LIGNE, SUM(bl.SORTIE - bl.ENTREE) AS QUANTITE
+           FROM STOCK_BON_LIGNE bl JOIN STOCK_BON b ON b.ID = bl.ID_BON
+           WHERE b.ETAT = 11 AND bl.ID_FACTURE_LIGNE IS NOT NULL
+           GROUP BY bl.ID_FACTURE_LIGNE) lv ON lv.ID_FACTURE_LIGNE = l.ID;
+
+-- MONTANT_PAYE  : encaissements moins remboursements ; MONTANT_RESTE = TTC - avoirs - paye (negatif : a rembourser)
+-- SITUATION     : paiement ; LIVRAISON : livraison des articles stockes ; JOURS_RETARD : echeance depassee et reste a payer
+CREATE OR REPLACE VIEW VENTE_FACTURE_LIB AS
+SELECT x.ID, x.TYPE_FACTURE, x.NUMERO, x.ID_COMMUNE, x.ID_CLIENT, x.DATE_FACTURE, x.DATE_ECHEANCE, x.ID_COMMANDE,
+       x.ID_FACTURE_ORIGINE, x.RETOUR_STOCK, x.REMARQUE, x.ETAT, x.IDUSER,
+       NVL(x.NUMERO, 'Brouillon') AS NUMERO_LIB,
+       co.NOM AS NOM_COMMUNE, cl.NOM AS NOM_CLIENT, cd.NUMERO AS NUMERO_COMMANDE, fo.NUMERO AS NUMERO_ORIGINE,
+       x.MONTANT_HT, x.MONTANT_TVA, x.MONTANT_TTC, x.MONTANT_AVOIR, x.MONTANT_PAYE, x.MONTANT_RESTE,
+       x.RESTE_A_LIVRER, x.RESTE_AVOIR,
+       CASE WHEN x.ETAT = 0 THEN TO_CHAR(UNISTR('Annul\00E9e'))
+            WHEN x.ETAT = 1 THEN 'Brouillon'
+            WHEN x.TYPE_FACTURE = 'AVOIR' THEN 'Avoir'
+            WHEN x.MONTANT_RESTE < 0 THEN TO_CHAR(UNISTR('\00C0 rembourser'))
+            WHEN x.MONTANT_RESTE = 0 THEN TO_CHAR(UNISTR('Sold\00E9e'))
+            WHEN x.MONTANT_PAYE > 0 THEN TO_CHAR(UNISTR('Pay\00E9e en partie'))
+            ELSE TO_CHAR(UNISTR('Impay\00E9e')) END AS SITUATION,
+       CASE WHEN x.ETAT <> 11 OR x.TYPE_FACTURE = 'AVOIR' THEN '-'
+            WHEN x.RESTE_A_LIVRER > 0 AND x.QUANTITE_LIVREE > 0 THEN 'En partie'
+            WHEN x.RESTE_A_LIVRER > 0 THEN TO_CHAR(UNISTR('\00C0 livrer'))
+            WHEN x.QUANTITE_LIVREE > 0 THEN TO_CHAR(UNISTR('Livr\00E9e'))
+            ELSE 'Sans livraison' END AS LIVRAISON,
+       CASE WHEN x.MONTANT_RESTE > 0 AND x.DATE_ECHEANCE < TRUNC(SYSDATE) THEN TRUNC(SYSDATE) - x.DATE_ECHEANCE ELSE 0 END AS JOURS_RETARD
+FROM (SELECT f.ID, f.TYPE_FACTURE, f.NUMERO, f.ID_COMMUNE, f.ID_CLIENT, f.DATE_FACTURE, f.DATE_ECHEANCE, f.ID_COMMANDE,
+             f.ID_FACTURE_ORIGINE, f.RETOUR_STOCK, f.REMARQUE, f.ETAT, f.IDUSER,
+             NVL(l.MONTANT_HT, 0) AS MONTANT_HT, NVL(l.MONTANT_TVA, 0) AS MONTANT_TVA, NVL(l.MONTANT_TTC, 0) AS MONTANT_TTC,
+             NVL(av.MONTANT, 0) AS MONTANT_AVOIR, NVL(p.MONTANT, 0) AS MONTANT_PAYE,
+             CASE WHEN f.TYPE_FACTURE = 'FACTURE' AND f.ETAT = 11
+                  THEN NVL(l.MONTANT_TTC, 0) - NVL(av.MONTANT, 0) - NVL(p.MONTANT, 0) ELSE 0 END AS MONTANT_RESTE,
+             NVL(l.RESTE_A_LIVRER, 0) AS RESTE_A_LIVRER, NVL(l.QUANTITE_LIVREE, 0) AS QUANTITE_LIVREE, NVL(l.RESTE_AVOIR, 0) AS RESTE_AVOIR
+      FROM VENTE_FACTURE f
+      LEFT JOIN (SELECT ID_FACTURE, SUM(MONTANT_HT) AS MONTANT_HT, SUM(MONTANT_TVA) AS MONTANT_TVA, SUM(MONTANT_TTC) AS MONTANT_TTC,
+                        SUM(RESTE_A_LIVRER) AS RESTE_A_LIVRER, SUM(QUANTITE_LIVREE) AS QUANTITE_LIVREE, SUM(RESTE_AVOIR) AS RESTE_AVOIR
+                 FROM VENTE_FACTURE_LIGNE_LIB GROUP BY ID_FACTURE) l ON l.ID_FACTURE = f.ID
+      LEFT JOIN (SELECT a.ID_FACTURE_ORIGINE, SUM(al.MONTANT_TTC) AS MONTANT
+                 FROM VENTE_FACTURE a JOIN VENTE_FACTURE_LIGNE al ON al.ID_FACTURE = a.ID
+                 WHERE a.TYPE_FACTURE = 'AVOIR' AND a.ETAT = 11
+                 GROUP BY a.ID_FACTURE_ORIGINE) av ON av.ID_FACTURE_ORIGINE = f.ID
+      LEFT JOIN (SELECT ID_FACTURE_CLIENT, SUM(CASE SENS WHEN 'ENTREE' THEN MONTANT ELSE -MONTANT END) AS MONTANT
+                 FROM CAISSE_MOUVEMENT WHERE ETAT = 11 AND ID_FACTURE_CLIENT IS NOT NULL
+                 GROUP BY ID_FACTURE_CLIENT) p ON p.ID_FACTURE_CLIENT = f.ID) x
+JOIN COMMUNE co ON co.ID = x.ID_COMMUNE
+JOIN VENTE_CLIENT cl ON cl.ID = x.ID_CLIENT
+LEFT JOIN VENTE_COMMANDE cd ON cd.ID = x.ID_COMMANDE
+LEFT JOIN VENTE_FACTURE fo ON fo.ID = x.ID_FACTURE_ORIGINE;
+
+-- ---------- clients ----------
+-- MONTANT_DU : reste a payer ; TROP_PERCU : a rembourser, ou a utiliser sur une autre facture
+CREATE OR REPLACE VIEW VENTE_CLIENT_LIB AS
+SELECT c.ID, c.NOM, c.TYPE_CLIENT, c.ID_PERSONNE, c.NIF, c.STAT, c.ADRESSE, c.TELEPHONE, c.EMAIL, c.ACTIF,
+       CASE c.TYPE_CLIENT WHEN 'ENTREPRISE' THEN 'Entreprise' WHEN 'ASSOCIATION' THEN 'Association'
+                          WHEN 'ADMINISTRATION' THEN 'Administration' ELSE 'Particulier' END AS TYPE_LIB,
+       CASE c.ACTIF WHEN 1 THEN 'Actif' ELSE 'Inactif' END AS ACTIF_LIB,
+       CASE WHEN c.ID_PERSONNE IS NULL THEN 'Non' ELSE 'Oui' END AS HABITANT,
+       NVL(f.NB_FACTURE, 0) AS NB_FACTURE, NVL(f.MONTANT_FACTURE, 0) AS MONTANT_FACTURE, NVL(f.MONTANT_PAYE, 0) AS MONTANT_PAYE,
+       NVL(f.MONTANT_DU, 0) AS MONTANT_DU, NVL(f.TROP_PERCU, 0) AS TROP_PERCU
+FROM VENTE_CLIENT c
+LEFT JOIN (SELECT ID_CLIENT, COUNT(*) AS NB_FACTURE, SUM(MONTANT_TTC - MONTANT_AVOIR) AS MONTANT_FACTURE, SUM(MONTANT_PAYE) AS MONTANT_PAYE,
+                  SUM(GREATEST(MONTANT_RESTE, 0)) AS MONTANT_DU, SUM(GREATEST(-MONTANT_RESTE, 0)) AS TROP_PERCU
+           FROM VENTE_FACTURE_LIB WHERE TYPE_FACTURE = 'FACTURE' AND ETAT = 11
+           GROUP BY ID_CLIENT) f ON f.ID_CLIENT = c.ID;
+
+-- ---------- devis et commandes des clients ----------
+-- QUANTITE_FACTUREE : factures non annulees, brouillons compris (une ligne n'est jamais facturee deux fois)
+CREATE OR REPLACE VIEW VENTE_COMMANDE_LIGNE_LIB AS
+SELECT l.ID, l.ID_COMMANDE, l.ID_ARTICLE, l.DESIGNATION, l.QUANTITE, l.PRIX_UNITAIRE, l.REMISE, l.TVA,
+       l.MONTANT_HT, l.MONTANT_TVA, l.MONTANT_TTC,
+       a.CODE AS CODE_ARTICLE, a.LIBELLE AS NOM_ARTICLE, a.UNITE, a.EST_STOCKE, c.NOM AS NOM_CATEGORIE,
+       NVL(f.QUANTITE, 0) AS QUANTITE_FACTUREE,
+       GREATEST(l.QUANTITE - NVL(f.QUANTITE, 0), 0) AS RESTE_A_FACTURER
+FROM VENTE_COMMANDE_LIGNE l
+JOIN ARTICLE a ON a.ID = l.ID_ARTICLE
+JOIN ARTICLE_CATEGORIE c ON c.ID = a.ID_CATEGORIE
+LEFT JOIN (SELECT fl.ID_COMMANDE_LIGNE, SUM(fl.QUANTITE) AS QUANTITE
+           FROM VENTE_FACTURE_LIGNE fl JOIN VENTE_FACTURE fa ON fa.ID = fl.ID_FACTURE
+           WHERE fa.TYPE_FACTURE = 'FACTURE' AND fa.ETAT > 0 AND fl.ID_COMMANDE_LIGNE IS NOT NULL
+           GROUP BY fl.ID_COMMANDE_LIGNE) f ON f.ID_COMMANDE_LIGNE = l.ID;
+
+CREATE OR REPLACE VIEW VENTE_COMMANDE_LIB AS
+SELECT d.ID, d.NUMERO, d.ID_COMMUNE, d.ID_CLIENT, d.DATE_COMMANDE, d.DATE_VALIDITE, d.REMARQUE, d.ETAT, d.IDUSER,
+       co.NOM AS NOM_COMMUNE, cl.NOM AS NOM_CLIENT,
+       NVL(l.MONTANT_HT, 0) AS MONTANT_HT, NVL(l.MONTANT_TVA, 0) AS MONTANT_TVA, NVL(l.MONTANT_TTC, 0) AS MONTANT_TTC,
+       NVL(l.RESTE_A_FACTURER, 0) AS RESTE_A_FACTURER,
+       CASE WHEN d.ETAT = 0 THEN TO_CHAR(UNISTR('Annul\00E9e'))
+            WHEN d.ETAT = 1 THEN 'Devis'
+            WHEN NVL(l.RESTE_A_FACTURER, 0) = 0 THEN TO_CHAR(UNISTR('Factur\00E9e'))
+            WHEN NVL(l.QUANTITE_FACTUREE, 0) > 0 THEN 'En partie'
+            ELSE TO_CHAR(UNISTR('\00C0 facturer')) END AS SITUATION
+FROM VENTE_COMMANDE d
+JOIN COMMUNE co ON co.ID = d.ID_COMMUNE
+JOIN VENTE_CLIENT cl ON cl.ID = d.ID_CLIENT
+LEFT JOIN (SELECT ID_COMMANDE, SUM(MONTANT_HT) AS MONTANT_HT, SUM(MONTANT_TVA) AS MONTANT_TVA, SUM(MONTANT_TTC) AS MONTANT_TTC,
+                  SUM(QUANTITE_FACTUREE) AS QUANTITE_FACTUREE, SUM(RESTE_A_FACTURER) AS RESTE_A_FACTURER
+           FROM VENTE_COMMANDE_LIGNE_LIB GROUP BY ID_COMMANDE) l ON l.ID_COMMANDE = d.ID;
+
+-- ---------- demandes d'achat ----------
+-- QUANTITE_COMMANDEE : bons de commande non annules, brouillons compris
+CREATE OR REPLACE VIEW ACHAT_DEMANDE_LIGNE_LIB AS
+SELECT l.ID, l.ID_DEMANDE, l.ID_ARTICLE, l.DESIGNATION, l.QUANTITE, l.PRIX_UNITAIRE, l.MONTANT_HT,
+       a.CODE AS CODE_ARTICLE, a.LIBELLE AS NOM_ARTICLE, a.UNITE, a.EST_STOCKE, c.NOM AS NOM_CATEGORIE,
+       NVL(k.QUANTITE, 0) AS QUANTITE_COMMANDEE,
+       GREATEST(l.QUANTITE - NVL(k.QUANTITE, 0), 0) AS RESTE_A_COMMANDER
+FROM ACHAT_DEMANDE_LIGNE l
+JOIN ARTICLE a ON a.ID = l.ID_ARTICLE
+JOIN ARTICLE_CATEGORIE c ON c.ID = a.ID_CATEGORIE
+LEFT JOIN (SELECT cl.ID_DEMANDE_LIGNE, SUM(cl.QUANTITE) AS QUANTITE
+           FROM ACHAT_COMMANDE_LIGNE cl JOIN ACHAT_COMMANDE cc ON cc.ID = cl.ID_COMMANDE
+           WHERE cc.ETAT > 0 AND cl.ID_DEMANDE_LIGNE IS NOT NULL
+           GROUP BY cl.ID_DEMANDE_LIGNE) k ON k.ID_DEMANDE_LIGNE = l.ID;
+
+CREATE OR REPLACE VIEW ACHAT_DEMANDE_LIB AS
+SELECT d.ID, d.NUMERO, d.ID_COMMUNE, d.SERVICE_DEMANDEUR, d.OBJET, d.DATE_DEMANDE, d.DATE_BESOIN, d.REMARQUE, d.ETAT, d.IDUSER,
+       co.NOM AS NOM_COMMUNE,
+       NVL(l.MONTANT_HT, 0) AS MONTANT_HT, NVL(l.RESTE_A_COMMANDER, 0) AS RESTE_A_COMMANDER,
+       CASE WHEN d.ETAT = 0 THEN TO_CHAR(UNISTR('Refus\00E9e'))
+            WHEN d.ETAT = 1 THEN TO_CHAR(UNISTR('\00C0 approuver'))
+            WHEN NVL(l.RESTE_A_COMMANDER, 0) = 0 THEN TO_CHAR(UNISTR('Command\00E9e'))
+            WHEN NVL(l.QUANTITE_COMMANDEE, 0) > 0 THEN 'En partie'
+            ELSE TO_CHAR(UNISTR('\00C0 commander')) END AS SITUATION
+FROM ACHAT_DEMANDE d
+JOIN COMMUNE co ON co.ID = d.ID_COMMUNE
+LEFT JOIN (SELECT ID_DEMANDE, SUM(MONTANT_HT) AS MONTANT_HT, SUM(QUANTITE_COMMANDEE) AS QUANTITE_COMMANDEE,
+                  SUM(RESTE_A_COMMANDER) AS RESTE_A_COMMANDER
+           FROM ACHAT_DEMANDE_LIGNE_LIB GROUP BY ID_DEMANDE) l ON l.ID_DEMANDE = d.ID;
+
+-- ---------- bons de commande ----------
+-- QUANTITE_RECUE    : receptions non annulees (services compris : service fait)
+-- QUANTITE_FACTUREE : factures du fournisseur non annulees, brouillons compris
+CREATE OR REPLACE VIEW ACHAT_COMMANDE_LIGNE_LIB AS
+SELECT l.ID, l.ID_COMMANDE, l.ID_ARTICLE, l.DESIGNATION, l.QUANTITE, l.PRIX_UNITAIRE, l.REMISE, l.TVA,
+       l.MONTANT_HT, l.MONTANT_TVA, l.MONTANT_TTC, l.ID_DEMANDE_LIGNE,
+       a.CODE AS CODE_ARTICLE, a.LIBELLE AS NOM_ARTICLE, a.UNITE, a.EST_STOCKE, c.NOM AS NOM_CATEGORIE,
+       NVL(r.QUANTITE, 0) AS QUANTITE_RECUE,
+       GREATEST(l.QUANTITE - NVL(r.QUANTITE, 0), 0) AS RESTE_A_RECEVOIR,
+       NVL(f.QUANTITE, 0) AS QUANTITE_FACTUREE,
+       GREATEST(l.QUANTITE - NVL(f.QUANTITE, 0), 0) AS RESTE_A_FACTURER
+FROM ACHAT_COMMANDE_LIGNE l
+JOIN ARTICLE a ON a.ID = l.ID_ARTICLE
+JOIN ARTICLE_CATEGORIE c ON c.ID = a.ID_CATEGORIE
+LEFT JOIN (SELECT bl.ID_COMMANDE_LIGNE, SUM(bl.QUANTITE) AS QUANTITE
+           FROM STOCK_BON_LIGNE bl JOIN STOCK_BON b ON b.ID = bl.ID_BON
+           WHERE b.ETAT = 11 AND b.TYPE_BON = 'RECEPTION' AND bl.ID_COMMANDE_LIGNE IS NOT NULL
+           GROUP BY bl.ID_COMMANDE_LIGNE) r ON r.ID_COMMANDE_LIGNE = l.ID
+LEFT JOIN (SELECT fl.ID_COMMANDE_LIGNE, SUM(fl.QUANTITE) AS QUANTITE
+           FROM ACHAT_FACTURE_LIGNE fl JOIN ACHAT_FACTURE fa ON fa.ID = fl.ID_FACTURE
+           WHERE fa.TYPE_FACTURE = 'FACTURE' AND fa.ETAT > 0 AND fl.ID_COMMANDE_LIGNE IS NOT NULL
+           GROUP BY fl.ID_COMMANDE_LIGNE) f ON f.ID_COMMANDE_LIGNE = l.ID;
+
+CREATE OR REPLACE VIEW ACHAT_COMMANDE_LIB AS
+SELECT d.ID, d.NUMERO, d.ID_COMMUNE, d.ID_FOURNISSEUR, d.ID_DEMANDE, d.DATE_COMMANDE, d.DATE_LIVRAISON, d.REMARQUE, d.ETAT, d.IDUSER,
+       co.NOM AS NOM_COMMUNE, fo.NOM AS NOM_FOURNISSEUR, de.NUMERO AS NUMERO_DEMANDE,
+       NVL(l.MONTANT_HT, 0) AS MONTANT_HT, NVL(l.MONTANT_TVA, 0) AS MONTANT_TVA, NVL(l.MONTANT_TTC, 0) AS MONTANT_TTC,
+       NVL(l.RESTE_A_RECEVOIR, 0) AS RESTE_A_RECEVOIR, NVL(l.RESTE_A_FACTURER, 0) AS RESTE_A_FACTURER,
+       CASE WHEN d.ETAT = 0 THEN TO_CHAR(UNISTR('Annul\00E9e'))
+            WHEN d.ETAT = 1 THEN 'Brouillon'
+            WHEN NVL(l.RESTE_A_RECEVOIR, 0) = 0 THEN TO_CHAR(UNISTR('Re\00E7ue'))
+            WHEN NVL(l.QUANTITE_RECUE, 0) > 0 THEN 'En partie'
+            ELSE TO_CHAR(UNISTR('\00C0 recevoir')) END AS RECEPTION,
+       CASE WHEN d.ETAT <> 11 THEN '-'
+            WHEN NVL(l.RESTE_A_FACTURER, 0) = 0 THEN TO_CHAR(UNISTR('Factur\00E9e'))
+            WHEN NVL(l.QUANTITE_FACTUREE, 0) > 0 THEN 'En partie'
+            ELSE TO_CHAR(UNISTR('\00C0 facturer')) END AS FACTURATION
+FROM ACHAT_COMMANDE d
+JOIN COMMUNE co ON co.ID = d.ID_COMMUNE
+JOIN ACHAT_FOURNISSEUR fo ON fo.ID = d.ID_FOURNISSEUR
+LEFT JOIN ACHAT_DEMANDE de ON de.ID = d.ID_DEMANDE
+LEFT JOIN (SELECT ID_COMMANDE, SUM(MONTANT_HT) AS MONTANT_HT, SUM(MONTANT_TVA) AS MONTANT_TVA, SUM(MONTANT_TTC) AS MONTANT_TTC,
+                  SUM(QUANTITE_RECUE) AS QUANTITE_RECUE, SUM(RESTE_A_RECEVOIR) AS RESTE_A_RECEVOIR,
+                  SUM(QUANTITE_FACTUREE) AS QUANTITE_FACTUREE, SUM(RESTE_A_FACTURER) AS RESTE_A_FACTURER
+           FROM ACHAT_COMMANDE_LIGNE_LIB GROUP BY ID_COMMANDE) l ON l.ID_COMMANDE = d.ID;
+
+-- ---------- factures des fournisseurs ----------
+-- PRIX_COMMANDE, ECART_PRIX : comparaison avec le bon de commande (rapprochement)
+CREATE OR REPLACE VIEW ACHAT_FACTURE_LIGNE_LIB AS
+SELECT l.ID, l.ID_FACTURE, l.ID_ARTICLE, l.DESIGNATION, l.QUANTITE, l.PRIX_UNITAIRE, l.REMISE, l.TVA,
+       l.MONTANT_HT, l.MONTANT_TVA, l.MONTANT_TTC, l.ID_COMMANDE_LIGNE, l.ID_LIGNE_ORIGINE,
+       a.CODE AS CODE_ARTICLE, a.LIBELLE AS NOM_ARTICLE, a.UNITE, a.EST_STOCKE, c.NOM AS NOM_CATEGORIE,
+       f.TYPE_FACTURE, f.NUMERO, f.REFERENCE, f.DATE_FACTURE, f.ETAT, f.ID_COMMUNE, f.ID_FOURNISSEUR, fo.NOM AS NOM_FOURNISSEUR,
+       CASE f.TYPE_FACTURE WHEN 'AVOIR' THEN -l.QUANTITE ELSE l.QUANTITE END AS QUANTITE_NETTE,
+       CASE f.TYPE_FACTURE WHEN 'AVOIR' THEN -l.MONTANT_TTC ELSE l.MONTANT_TTC END AS MONTANT_NET,
+       NVL(av.QUANTITE, 0) AS QUANTITE_AVOIR,
+       CASE f.TYPE_FACTURE WHEN 'FACTURE' THEN l.QUANTITE - NVL(av.QUANTITE, 0) ELSE 0 END AS RESTE_AVOIR,
+       cl.PRIX_UNITAIRE AS PRIX_COMMANDE,
+       CASE WHEN cl.ID IS NULL THEN 0 ELSE l.PRIX_UNITAIRE - cl.PRIX_UNITAIRE END AS ECART_PRIX
+FROM ACHAT_FACTURE_LIGNE l
+JOIN ACHAT_FACTURE f ON f.ID = l.ID_FACTURE
+JOIN ACHAT_FOURNISSEUR fo ON fo.ID = f.ID_FOURNISSEUR
+JOIN ARTICLE a ON a.ID = l.ID_ARTICLE
+JOIN ARTICLE_CATEGORIE c ON c.ID = a.ID_CATEGORIE
+LEFT JOIN ACHAT_COMMANDE_LIGNE cl ON cl.ID = l.ID_COMMANDE_LIGNE
+LEFT JOIN (SELECT al.ID_LIGNE_ORIGINE, SUM(al.QUANTITE) AS QUANTITE
+           FROM ACHAT_FACTURE_LIGNE al JOIN ACHAT_FACTURE af ON af.ID = al.ID_FACTURE
+           WHERE af.TYPE_FACTURE = 'AVOIR' AND af.ETAT = 11
+           GROUP BY al.ID_LIGNE_ORIGINE) av ON av.ID_LIGNE_ORIGINE = l.ID;
+
+-- MONTANT_PAYE : decaissements moins remboursements recus ; MONTANT_RESTE negatif : le fournisseur doit rembourser
+CREATE OR REPLACE VIEW ACHAT_FACTURE_LIB AS
+SELECT x.ID, x.TYPE_FACTURE, x.NUMERO, x.REFERENCE, x.ID_COMMUNE, x.ID_FOURNISSEUR, x.DATE_FACTURE, x.DATE_ECHEANCE, x.ID_COMMANDE,
+       x.ID_FACTURE_ORIGINE, x.RETOUR_STOCK, x.REMARQUE, x.ETAT, x.IDUSER,
+       co.NOM AS NOM_COMMUNE, fr.NOM AS NOM_FOURNISSEUR, cd.NUMERO AS NUMERO_COMMANDE, fo.NUMERO AS NUMERO_ORIGINE,
+       x.MONTANT_HT, x.MONTANT_TVA, x.MONTANT_TTC, x.MONTANT_AVOIR, x.MONTANT_PAYE, x.MONTANT_RESTE, x.RESTE_AVOIR,
+       CASE WHEN x.ETAT = 0 THEN TO_CHAR(UNISTR('Annul\00E9e'))
+            WHEN x.ETAT = 1 THEN 'Brouillon'
+            WHEN x.TYPE_FACTURE = 'AVOIR' THEN 'Avoir'
+            WHEN x.MONTANT_RESTE < 0 THEN TO_CHAR(UNISTR('\00C0 rembourser'))
+            WHEN x.MONTANT_RESTE = 0 THEN TO_CHAR(UNISTR('Sold\00E9e'))
+            WHEN x.MONTANT_PAYE > 0 THEN TO_CHAR(UNISTR('Pay\00E9e en partie'))
+            ELSE TO_CHAR(UNISTR('Impay\00E9e')) END AS SITUATION,
+       CASE WHEN x.MONTANT_RESTE > 0 AND x.DATE_ECHEANCE < TRUNC(SYSDATE) THEN TRUNC(SYSDATE) - x.DATE_ECHEANCE ELSE 0 END AS JOURS_RETARD
+FROM (SELECT f.ID, f.TYPE_FACTURE, f.NUMERO, f.REFERENCE, f.ID_COMMUNE, f.ID_FOURNISSEUR, f.DATE_FACTURE, f.DATE_ECHEANCE, f.ID_COMMANDE,
+             f.ID_FACTURE_ORIGINE, f.RETOUR_STOCK, f.REMARQUE, f.ETAT, f.IDUSER,
+             NVL(l.MONTANT_HT, 0) AS MONTANT_HT, NVL(l.MONTANT_TVA, 0) AS MONTANT_TVA, NVL(l.MONTANT_TTC, 0) AS MONTANT_TTC,
+             NVL(av.MONTANT, 0) AS MONTANT_AVOIR, NVL(p.MONTANT, 0) AS MONTANT_PAYE,
+             CASE WHEN f.TYPE_FACTURE = 'FACTURE' AND f.ETAT = 11
+                  THEN NVL(l.MONTANT_TTC, 0) - NVL(av.MONTANT, 0) - NVL(p.MONTANT, 0) ELSE 0 END AS MONTANT_RESTE,
+             NVL(l.RESTE_AVOIR, 0) AS RESTE_AVOIR
+      FROM ACHAT_FACTURE f
+      LEFT JOIN (SELECT ID_FACTURE, SUM(MONTANT_HT) AS MONTANT_HT, SUM(MONTANT_TVA) AS MONTANT_TVA, SUM(MONTANT_TTC) AS MONTANT_TTC,
+                        SUM(RESTE_AVOIR) AS RESTE_AVOIR
+                 FROM ACHAT_FACTURE_LIGNE_LIB GROUP BY ID_FACTURE) l ON l.ID_FACTURE = f.ID
+      LEFT JOIN (SELECT a.ID_FACTURE_ORIGINE, SUM(al.MONTANT_TTC) AS MONTANT
+                 FROM ACHAT_FACTURE a JOIN ACHAT_FACTURE_LIGNE al ON al.ID_FACTURE = a.ID
+                 WHERE a.TYPE_FACTURE = 'AVOIR' AND a.ETAT = 11
+                 GROUP BY a.ID_FACTURE_ORIGINE) av ON av.ID_FACTURE_ORIGINE = f.ID
+      LEFT JOIN (SELECT ID_FACTURE_ACHAT, SUM(CASE SENS WHEN 'SORTIE' THEN MONTANT ELSE -MONTANT END) AS MONTANT
+                 FROM CAISSE_MOUVEMENT WHERE ETAT = 11 AND ID_FACTURE_ACHAT IS NOT NULL
+                 GROUP BY ID_FACTURE_ACHAT) p ON p.ID_FACTURE_ACHAT = f.ID) x
+JOIN COMMUNE co ON co.ID = x.ID_COMMUNE
+JOIN ACHAT_FOURNISSEUR fr ON fr.ID = x.ID_FOURNISSEUR
+LEFT JOIN ACHAT_COMMANDE cd ON cd.ID = x.ID_COMMANDE
+LEFT JOIN ACHAT_FACTURE fo ON fo.ID = x.ID_FACTURE_ORIGINE;
+
+-- ---------- fournisseurs ----------
+CREATE OR REPLACE VIEW ACHAT_FOURNISSEUR_LIB AS
+SELECT o.ID, o.NOM, o.NIF, o.STAT, o.ADRESSE, o.TELEPHONE, o.EMAIL, o.CONTACT, o.COMPTE_BANCAIRE, o.ACTIF,
+       CASE o.ACTIF WHEN 1 THEN 'Actif' ELSE 'Inactif' END AS ACTIF_LIB,
+       NVL(f.NB_FACTURE, 0) AS NB_FACTURE, NVL(f.MONTANT_FACTURE, 0) AS MONTANT_FACTURE, NVL(f.MONTANT_PAYE, 0) AS MONTANT_PAYE,
+       NVL(f.MONTANT_DU, 0) AS MONTANT_DU, NVL(f.TROP_PAYE, 0) AS TROP_PAYE
+FROM ACHAT_FOURNISSEUR o
+LEFT JOIN (SELECT ID_FOURNISSEUR, COUNT(*) AS NB_FACTURE, SUM(MONTANT_TTC - MONTANT_AVOIR) AS MONTANT_FACTURE,
+                  SUM(MONTANT_PAYE) AS MONTANT_PAYE,
+                  SUM(GREATEST(MONTANT_RESTE, 0)) AS MONTANT_DU, SUM(GREATEST(-MONTANT_RESTE, 0)) AS TROP_PAYE
+           FROM ACHAT_FACTURE_LIB WHERE TYPE_FACTURE = 'FACTURE' AND ETAT = 11
+           GROUP BY ID_FOURNISSEUR) f ON f.ID_FOURNISSEUR = o.ID;
+
+-- ---------- etat du stock, par commune et par article ----------
+-- RESERVE : vendu et facture, pas encore livre ; DISPONIBLE = QUANTITE - RESERVE
+-- VALEUR  : quantite x prix moyen des entrees (retours et entrees sans prix non comptes), sinon prix d'achat de l'article
+CREATE OR REPLACE VIEW STOCK_ETAT AS
+SELECT s.ID_COMMUNE || '-' || s.ID_ARTICLE AS ID, s.ID_COMMUNE, co.NOM AS NOM_COMMUNE,
+       s.ID_ARTICLE, a.CODE AS CODE_ARTICLE, a.LIBELLE AS NOM_ARTICLE, c.NOM AS NOM_CATEGORIE, a.UNITE, a.SEUIL_ALERTE,
+       s.ENTREES, s.SORTIES, s.ENTREES - s.SORTIES AS QUANTITE, s.RESERVE, s.ENTREES - s.SORTIES - s.RESERVE AS DISPONIBLE,
+       ROUND((s.ENTREES - s.SORTIES) * CASE WHEN s.QTE_PRIX > 0 THEN s.VALEUR_PRIX / s.QTE_PRIX ELSE a.PRIX_ACHAT END) AS VALEUR,
+       CASE WHEN s.ENTREES - s.SORTIES <= 0 THEN 'Rupture'
+            WHEN s.ENTREES - s.SORTIES <= a.SEUIL_ALERTE THEN 'Sous le seuil'
+            ELSE 'Suffisant' END AS SITUATION
+FROM (SELECT m.ID_COMMUNE, m.ID_ARTICLE, SUM(m.ENTREE) AS ENTREES, SUM(m.SORTIE) AS SORTIES, SUM(m.RESERVE) AS RESERVE,
+             SUM(CASE WHEN m.PRIX > 0 THEN m.ENTREE ELSE 0 END) AS QTE_PRIX, SUM(m.ENTREE * m.PRIX) AS VALEUR_PRIX
+      FROM (SELECT b.ID_COMMUNE, l.ID_ARTICLE, l.ENTREE, l.SORTIE, l.PRIX_UNITAIRE AS PRIX, 0 AS RESERVE
+            FROM STOCK_BON b JOIN STOCK_BON_LIGNE l ON l.ID_BON = b.ID
+            WHERE b.ETAT = 11
+            UNION ALL
+            SELECT v.ID_COMMUNE, v.ID_ARTICLE, 0, 0, 0, v.RESTE_A_LIVRER
+            FROM VENTE_FACTURE_LIGNE_LIB v
+            WHERE v.RESTE_A_LIVRER > 0) m
+      GROUP BY m.ID_COMMUNE, m.ID_ARTICLE) s
+JOIN COMMUNE co ON co.ID = s.ID_COMMUNE
+JOIN ARTICLE a ON a.ID = s.ID_ARTICLE
+JOIN ARTICLE_CATEGORIE c ON c.ID = a.ID_CATEGORIE
+WHERE a.EST_STOCKE = 1;
+
+-- ---------- tresorerie ----------
+-- Toutes les entrees et sorties d'argent : mouvements de caisse, et actes payes (dans la caisse principale de leur commune).
+-- Un mouvement annule reste visible, sans effet (ENTREE et SORTIE a 0).
+CREATE OR REPLACE VIEW TRESORERIE_JOURNAL AS
+SELECT m.ID, m.ID_CAISSE, c.NOM AS NOM_CAISSE, c.ID_COMMUNE, co.NOM AS NOM_COMMUNE, m.DATE_MOUVEMENT,
+       EXTRACT(YEAR FROM m.DATE_MOUVEMENT) AS ANNEE, EXTRACT(MONTH FROM m.DATE_MOUVEMENT) AS MOIS,
+       m.SENS, m.NATURE,
+       CASE m.NATURE WHEN 'VENTE' THEN 'Vente' WHEN 'ACHAT' THEN 'Achat' WHEN 'VIREMENT' THEN 'Virement' ELSE 'Autre' END AS NATURE_LIB,
+       m.MONTANT,
+       CASE WHEN m.ETAT = 11 AND m.SENS = 'ENTREE' THEN m.MONTANT ELSE 0 END AS ENTREE,
+       CASE WHEN m.ETAT = 11 AND m.SENS = 'SORTIE' THEN m.MONTANT ELSE 0 END AS SORTIE,
+       m.MODE_PAIEMENT,
+       CASE m.MODE_PAIEMENT WHEN 'CHEQUE' THEN TO_CHAR(UNISTR('Ch\00E8que')) WHEN 'VIREMENT' THEN 'Virement' WHEN 'MOBILE_MONEY' THEN 'Mobile money'
+                            WHEN 'AVOIR' THEN 'Avoir' ELSE TO_CHAR(UNISTR('Esp\00E8ces')) END AS MODE_LIB,
+       m.REFERENCE, m.LIBELLE, m.ID_FACTURE_CLIENT, m.ID_FACTURE_ACHAT, m.ID_MOUVEMENT_LIE, CAST(NULL AS VARCHAR2(36)) AS ID_ACTE, m.ETAT,
+       CASE m.ETAT WHEN 0 THEN TO_CHAR(UNISTR('Annul\00E9')) ELSE TO_CHAR(UNISTR('Valid\00E9')) END AS ETAT_LIB
+FROM CAISSE_MOUVEMENT m
+JOIN CAISSE_COMMUNE c ON c.ID = m.ID_CAISSE
+JOIN COMMUNE co ON co.ID = c.ID_COMMUNE
+UNION ALL
+SELECT a.ID, c.ID, c.NOM, a.ID_COMMUNE, a.NOM_COMMUNE, a.DATE_ACTE, a.ANNEE, a.MOIS,
+       'ENTREE', 'ACTE', 'Acte', a.MONTANT, a.MONTANT, 0, 'ESPECES', TO_CHAR(UNISTR('Esp\00E8ces')),
+       NULL, a.NOM_TYPE || ' ' || a.NUMERO_REGISTRE || ' - ' || a.NOM_DEMANDEUR, NULL, NULL, NULL, a.ID, 11, TO_CHAR(UNISTR('Valid\00E9'))
+FROM RECETTE_ACTE a
+LEFT JOIN CAISSE_COMMUNE c ON c.ID_COMMUNE = a.ID_COMMUNE AND c.PRINCIPALE = 1
+WHERE a.MONTANT > 0;
+
+CREATE OR REPLACE VIEW CAISSE_COMMUNE_LIB AS
+SELECT x.ID, x.NOM, x.ID_COMMUNE, x.TYPE_CAISSE, x.PRINCIPALE, x.SOLDE_INITIAL, x.ACTIF, x.NOM_COMMUNE,
+       CASE x.TYPE_CAISSE WHEN 'BANQUE' THEN 'Compte bancaire' WHEN 'MOBILE_MONEY' THEN 'Mobile money' ELSE TO_CHAR(UNISTR('Esp\00E8ces')) END AS TYPE_LIB,
+       CASE x.PRINCIPALE WHEN 1 THEN 'Oui' ELSE 'Non' END AS PRINCIPALE_LIB,
+       CASE x.ACTIF WHEN 1 THEN 'Active' ELSE TO_CHAR(UNISTR('Ferm\00E9e')) END AS ACTIF_LIB,
+       x.ENTREES, x.SORTIES, x.SOLDE,
+       x.NOM_COMMUNE || ' - ' || x.NOM || ' (solde ' || TO_CHAR(x.SOLDE, 'FM999G999G999G999G990', 'NLS_NUMERIC_CHARACTERS='', ''') || ' Ar)' AS NOM_SOLDE
+FROM (SELECT c.ID, c.NOM, c.ID_COMMUNE, c.TYPE_CAISSE, c.PRINCIPALE, c.SOLDE_INITIAL, c.ACTIF, co.NOM AS NOM_COMMUNE,
+             NVL(j.ENTREES, 0) AS ENTREES, NVL(j.SORTIES, 0) AS SORTIES,
+             c.SOLDE_INITIAL + NVL(j.ENTREES, 0) - NVL(j.SORTIES, 0) AS SOLDE
+      FROM CAISSE_COMMUNE c
+      JOIN COMMUNE co ON co.ID = c.ID_COMMUNE
+      LEFT JOIN (SELECT ID_CAISSE, SUM(ENTREE) AS ENTREES, SUM(SORTIE) AS SORTIES
+                 FROM TRESORERIE_JOURNAL GROUP BY ID_CAISSE) j ON j.ID_CAISSE = c.ID) x;
+
+-- ---------- releve d'un client ou d'un fournisseur ----------
+-- FACTURE : montant facture ; REGLE : paiements et avoirs (un remboursement diminue le montant regle)
+CREATE OR REPLACE VIEW TIERS_RELEVE AS
+SELECT f.ID, 'CLIENT' AS TYPE_TIERS, f.ID_CLIENT AS ID_TIERS, f.DATE_FACTURE AS DATE_PIECE,
+       CASE f.TYPE_FACTURE WHEN 'AVOIR' THEN 2 ELSE 1 END AS RANG, f.NUMERO AS PIECE, f.ID AS ID_FACTURE,
+       CASE f.TYPE_FACTURE WHEN 'AVOIR' THEN 'Avoir sur ' || f.NUMERO_ORIGINE ELSE 'Facture' END AS LIBELLE,
+       CASE f.TYPE_FACTURE WHEN 'AVOIR' THEN 0 ELSE f.MONTANT_TTC END AS FACTURE,
+       CASE f.TYPE_FACTURE WHEN 'AVOIR' THEN f.MONTANT_TTC ELSE 0 END AS REGLE
+FROM VENTE_FACTURE_LIB f WHERE f.ETAT = 11
+UNION ALL
+SELECT m.ID, 'CLIENT', f.ID_CLIENT, m.DATE_MOUVEMENT, 3, m.ID, f.ID,
+       CASE m.SENS WHEN 'ENTREE' THEN 'Paiement de ' ELSE 'Remboursement sur ' END || f.NUMERO, 0,
+       CASE m.SENS WHEN 'ENTREE' THEN m.MONTANT ELSE -m.MONTANT END
+FROM CAISSE_MOUVEMENT m JOIN VENTE_FACTURE f ON f.ID = m.ID_FACTURE_CLIENT WHERE m.ETAT = 11
+UNION ALL
+SELECT f.ID, 'FOURNISSEUR', f.ID_FOURNISSEUR, f.DATE_FACTURE,
+       CASE f.TYPE_FACTURE WHEN 'AVOIR' THEN 2 ELSE 1 END, f.NUMERO, f.ID,
+       CASE f.TYPE_FACTURE WHEN 'AVOIR' THEN 'Avoir sur ' || f.NUMERO_ORIGINE ELSE 'Facture ' || f.REFERENCE END,
+       CASE f.TYPE_FACTURE WHEN 'AVOIR' THEN 0 ELSE f.MONTANT_TTC END,
+       CASE f.TYPE_FACTURE WHEN 'AVOIR' THEN f.MONTANT_TTC ELSE 0 END
+FROM ACHAT_FACTURE_LIB f WHERE f.ETAT = 11
+UNION ALL
+SELECT m.ID, 'FOURNISSEUR', f.ID_FOURNISSEUR, m.DATE_MOUVEMENT, 3, m.ID, f.ID,
+       CASE m.SENS WHEN 'SORTIE' THEN 'Paiement de ' ELSE 'Remboursement sur ' END || f.NUMERO, 0,
+       CASE m.SENS WHEN 'SORTIE' THEN m.MONTANT ELSE -m.MONTANT END
+FROM CAISSE_MOUVEMENT m JOIN ACHAT_FACTURE f ON f.ID = m.ID_FACTURE_ACHAT WHERE m.ETAT = 11;
+
+-- ============================================================
+-- 9. DONNEES DE REFERENCE
+-- ============================================================
+
+-- caisse principale de chaque commune (les nouvelles communes : commune.Commune.createObject)
+INSERT INTO CAISSE_COMMUNE (ID, NOM, ID_COMMUNE, TYPE_CAISSE, PRINCIPALE, SOLDE_INITIAL, ACTIF)
+SELECT 'CSE' || LPAD(GETSEQ_CAISSE_COMMUNE, 6, '0'), 'Caisse principale', c.ID, 'ESPECES', 1, 0, 1
+FROM COMMUNE c
+WHERE NOT EXISTS (SELECT 1 FROM CAISSE_COMMUNE x WHERE x.ID_COMMUNE = c.ID AND x.PRINCIPALE = 1);
+
+-- client des ventes au guichet
+INSERT INTO VENTE_CLIENT (ID, NOM, TYPE_CLIENT, ACTIF)
+SELECT 'CLI000000', 'Client de passage', 'PARTICULIER', 1 FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM VENTE_CLIENT WHERE ID = 'CLI000000');
+
+-- categories d'articles de depart (modifiables dans Stock > Categories) : seulement quand il n'y en a aucune
+DECLARE
+    n NUMBER;
+    PROCEDURE categorie(p_nom VARCHAR2, p_description VARCHAR2) IS
+    BEGIN
+        INSERT INTO ARTICLE_CATEGORIE (ID, NOM, DESCRIPTION)
+        VALUES ('CAR' || LPAD(GETSEQ_ARTICLE_CATEGORIE, 6, '0'), p_nom, p_description);
+    END;
+BEGIN
+    SELECT COUNT(*) INTO n FROM ARTICLE_CATEGORIE;
+    IF n = 0 THEN
+        categorie(TO_CHAR(UNISTR('Imprim\00E9s et livrets')), 'Livrets, formulaires et plaques vendus au guichet');
+        categorie('Services et locations', TO_CHAR(UNISTR('Location de salle ou de mat\00E9riel, prestations')));
+        categorie('Fournitures de bureau', 'Papeterie, consommables informatiques');
+        categorie('Entretien et voirie', TO_CHAR(UNISTR('Produits d''entretien, mat\00E9riaux, outillage')));
+        categorie(TO_CHAR(UNISTR('Carburant et \00E9nergie')), TO_CHAR(UNISTR('Carburant, eau, \00E9lectricit\00E9')));
+        categorie(TO_CHAR(UNISTR('Mobilier et mat\00E9riel')), TO_CHAR(UNISTR('Mobilier, mat\00E9riel informatique, \00E9quipement')));
+    END IF;
+END;
+/
+
+-- ============================================================
+-- 10. MENUS : Ventes, Achats, Stock, Tresorerie (droits : tous les utilisateurs, comme Commune et Actes)
+-- ============================================================
+DECLARE
+    PROCEDURE menu(p_id VARCHAR2, p_libelle VARCHAR2, p_icone VARCHAR2, p_page VARCHAR2, p_rang NUMBER, p_pere VARCHAR2) IS
+    BEGIN
+        INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
+        SELECT p_id, p_libelle, p_icone, CASE WHEN p_page IS NOT NULL THEN 'module.jsp?but=' || p_page || '.jsp' END,
+               p_rang, CASE WHEN p_pere IS NULL THEN 1 ELSE 2 END, p_pere
+        FROM DUAL
+        WHERE NOT EXISTS (SELECT 1 FROM MENUDYNAMIQUE WHERE ID = p_id);
+    END;
+
+    PROCEDURE droit(p_id VARCHAR2, p_menu VARCHAR2) IS
+    BEGIN
+        INSERT INTO USERMENU (ID, REFUSER, IDMENU, INTERDIT)
+        SELECT p_id, '*', p_menu, 0 FROM DUAL
+        WHERE NOT EXISTS (SELECT 1 FROM USERMENU WHERE ID = p_id);
+    END;
+BEGIN
+    menu('MENDYNVENTECOM01', 'Ventes', 'storefront', NULL, 23, NULL);
+    menu('MENDYNVENTECOM02', 'Nouvelle vente', 'add_shopping_cart', 'vente/facture-saisie', 1, 'MENDYNVENTECOM01');
+    menu('MENDYNVENTECOM03', 'Factures', 'receipt_long', 'vente/facture-liste', 2, 'MENDYNVENTECOM01');
+    menu('MENDYNVENTECOM04', 'Devis et commandes', 'request_quote', 'vente/commande-liste', 3, 'MENDYNVENTECOM01');
+    menu('MENDYNVENTECOM05', 'Livraisons', 'local_shipping', 'vente/livraison-liste', 4, 'MENDYNVENTECOM01');
+    menu('MENDYNVENTECOM06', 'Avoirs', 'assignment_return', 'vente/avoir-liste', 5, 'MENDYNVENTECOM01');
+    menu('MENDYNVENTECOM07', 'Clients', 'groups', 'vente/client-liste', 6, 'MENDYNVENTECOM01');
+    menu('MENDYNVENTECOM08', 'Analyse des ventes', 'bar_chart', 'vente/analyse', 7, 'MENDYNVENTECOM01');
+    droit('UMVENTECOM01', 'MENDYNVENTECOM01');
+
+    menu('MENDYNACHATCOM01', 'Achats', 'shopping_basket', NULL, 24, NULL);
+    menu('MENDYNACHATCOM02', 'Demandes d''achat', 'playlist_add_check', 'achat/demande-liste', 1, 'MENDYNACHATCOM01');
+    menu('MENDYNACHATCOM03', 'Bons de commande', 'assignment', 'achat/commande-liste', 2, 'MENDYNACHATCOM01');
+    menu('MENDYNACHATCOM04', TO_CHAR(UNISTR('R\00E9ceptions')), 'move_to_inbox', 'achat/reception-liste', 3, 'MENDYNACHATCOM01');
+    menu('MENDYNACHATCOM05', 'Factures des fournisseurs', 'receipt', 'achat/facture-liste', 4, 'MENDYNACHATCOM01');
+    menu('MENDYNACHATCOM06', 'Avoirs des fournisseurs', 'assignment_return', 'achat/avoir-liste', 5, 'MENDYNACHATCOM01');
+    menu('MENDYNACHATCOM07', 'Fournisseurs', 'factory', 'achat/fournisseur-liste', 6, 'MENDYNACHATCOM01');
+    menu('MENDYNACHATCOM08', 'Analyse des achats', 'bar_chart', 'achat/analyse', 7, 'MENDYNACHATCOM01');
+    droit('UMACHATCOM01', 'MENDYNACHATCOM01');
+
+    menu('MENDYNSTOCKCOM01', 'Stock', 'inventory_2', NULL, 25, NULL);
+    menu('MENDYNSTOCKCOM02', TO_CHAR(UNISTR('\00C9tat du stock')), 'warehouse', 'stock/etat-liste', 1, 'MENDYNSTOCKCOM01');
+    menu('MENDYNSTOCKCOM03', 'Mouvements de stock', 'swap_vert', 'stock/mouvement-liste', 2, 'MENDYNSTOCKCOM01');
+    menu('MENDYNSTOCKCOM04', TO_CHAR(UNISTR('Entr\00E9e, sortie, inventaire')), 'edit_note', 'stock/ajustement-saisie', 3, 'MENDYNSTOCKCOM01');
+    menu('MENDYNSTOCKCOM05', 'Articles et services', 'sell', 'stock/article-liste', 4, 'MENDYNSTOCKCOM01');
+    menu('MENDYNSTOCKCOM06', TO_CHAR(UNISTR('Cat\00E9gories')), 'category', 'stock/categorie-liste', 5, 'MENDYNSTOCKCOM01');
+    droit('UMSTOCKCOM01', 'MENDYNSTOCKCOM01');
+
+    menu('MENDYNTRESORCOM01', TO_CHAR(UNISTR('Tr\00E9sorerie')), 'account_balance_wallet', NULL, 26, NULL);
+    menu('MENDYNTRESORCOM02', TO_CHAR(UNISTR('Recettes et d\00E9penses')), 'balance', 'tresorerie/budget', 1, 'MENDYNTRESORCOM01');
+    menu('MENDYNTRESORCOM03', 'Journal de caisse', 'menu_book', 'tresorerie/journal', 2, 'MENDYNTRESORCOM01');
+    menu('MENDYNTRESORCOM04', TO_CHAR(UNISTR('Op\00E9ration diverse')), 'add_card', 'tresorerie/operation-saisie', 3, 'MENDYNTRESORCOM01');
+    menu('MENDYNTRESORCOM05', 'Virement entre caisses', 'swap_horiz', 'tresorerie/virement-saisie', 4, 'MENDYNTRESORCOM01');
+    menu('MENDYNTRESORCOM06', 'Caisses', 'point_of_sale', 'tresorerie/caisse-liste', 5, 'MENDYNTRESORCOM01');
+    droit('UMTRESORCOM01', 'MENDYNTRESORCOM01');
+END;
+/
+
+COMMIT;
+
+-- ============================================================
+-- FIN DU SCRIPT
+-- ============================================================

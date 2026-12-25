@@ -238,7 +238,7 @@ export async function ActeSaisie(p: ParamsPage): Promise<Enfant> {
   };
 
   return [
-    el('h1', lien('acte/acte-choix', {}, el('i.fa.fa-angle-left')), ' ' + (f.demenagement ? 'Déménagement' : f.type.nom)),
+    titre(f.demenagement ? 'Déménagement' : f.type.nom, 'acte/acte-choix'),
     explication(f),
     el(
       'form#ACTE_CIVIL',

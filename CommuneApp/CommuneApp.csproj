@@ -24,9 +24,4 @@
     <None Update="apj.properties" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <ItemGroup>
-    <!-- run.bat (dotnet watch) : wwwroot n'est pas surveille par .NET, le moteur d'affichage est recompile par "node build.ts surveiller" -->
-    <Content Update="wwwroot\**" Watch="false" />
-  </ItemGroup>
-
 </Project>

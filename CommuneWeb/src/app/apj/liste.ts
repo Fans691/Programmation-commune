@@ -65,7 +65,8 @@ class ListeApj {
   private readonly outils: boolean;
   private readonly colonnes: Colonne[];
   private criteres: CritereRendu[] = [];
-  private readonly somme: string[];
+  /** colonnes totalisees : champ -> titre dans la recapitulation */
+  private readonly somme: [string, string][];
   private etat: Etat;
   private resultat: Resultat | null = null;
   // saisies en cours dans les fenetres (filtre, colonnes, export)
@@ -84,7 +85,8 @@ class ListeApj {
     this.url = choix.url ?? true;
     this.outils = choix.outils ?? true;
     this.colonnes = versColonnes(description);
-    this.somme = description.somme ?? [];
+    const somme = description.somme ?? [];
+    this.somme = Array.isArray(somme) ? somme.map((s) => [s, 'Somme de ' + s]) : Object.entries(somme);
     this.etat = this.url ? this.lireAdresse() : { appliques: {}, page: 1, npp: 0, tri: '', choix: null, motscles: '' };
     this.saisie = { ...this.etat.appliques };
   }
@@ -130,7 +132,7 @@ class ListeApj {
       ...this.choix.filtres,
       ...this.etat.appliques,
       ordre: this.etat.tri || this.description.ordre || undefined,
-      somme: this.somme.length ? this.somme.join(',') : undefined,
+      somme: this.somme.length ? this.somme.map(([champ]) => champ).join(',') : undefined,
       motscles: this.etat.motscles || undefined,
     };
   }
@@ -281,7 +283,7 @@ class ListeApj {
   }
 
   private boutonFermer(): HTMLElement {
-    return el('button.btn-exit', { type: 'button', onclick: () => this.fermer() }, el('i.fa.fa-close'));
+    return el('button.btn-exit', { type: 'button', onclick: () => this.fermer() }, el('i.material-symbols-rounded', 'close'));
   }
 
   private barreOutils(): Enfant[] {
@@ -635,7 +637,7 @@ class ListeApj {
     const entetes = cols.map((c) => c.libelle);
     const valeurs = lignes.map((l) => cols.map((c) => afficher(l[c.nom], types[c.nom])));
     const champs: Record<string, string> = { ext, donnee: '0', titre: this.description.titre || 'export', nombreEncours: String(total) };
-    const s = this.somme[0];
+    const s = this.somme[0]?.[0];
     if (s) champs['recap'] = String(donnee === '1' ? lignes.reduce((a, l) => a + (Number(l[s]) || 0), 0) : (r.sommes[s] ?? 0));
     if (paysage) champs['landscape'] = '1';
     if (ext === 'csv') champs['csv'] = contenuCsv(entetes, valeurs);
@@ -681,7 +683,7 @@ class ListeApj {
                   'tr.head',
                   entete(''),
                   entete('Nombre'),
-                  this.somme.map((s) => entete('Somme de ' + s)),
+                  this.somme.map(([, titre]) => entete(titre)),
                 ),
               ),
               el(
@@ -691,7 +693,7 @@ class ListeApj {
                   { style: 'height:45px;' },
                   cellule('Total'),
                   cellule(nombre(r.total)),
-                  this.somme.map((s) => cellule(nombre(r.sommes[s] ?? 0))),
+                  this.somme.map(([champ]) => cellule(nombre(r.sommes[champ] ?? 0))),
                 ),
               ),
             ),

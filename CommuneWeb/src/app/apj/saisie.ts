@@ -14,6 +14,19 @@ export function enTexte(v: unknown): string {
   return v === null || v === undefined ? '' : String(v);
 }
 
+/** Valeur par defaut d'un champ decrit (fonction appelee a l'ouverture du formulaire, ex. aujourdhui) ; undefined si aucune. */
+export function valeurDefaut(c: ChampSaisie): string | undefined {
+  return typeof c.defaut === 'function' ? c.defaut() : c.defaut;
+}
+
+/**
+ * Listes sans choix vide : le navigateur affiche le premier choix, c'est donc aussi la valeur du champ tant qu'on n'en
+ * choisit pas un autre (sinon « Choisissez la commune » alors qu'une commune est affichee).
+ */
+export function choisirPremiers(rendus: ChampRendu[], valeurs: Valeurs): void {
+  for (const c of rendus) if (c.saisie === 'liste' && !c.estVide && !valeurs[c.nom]) valeurs[c.nom] = c.options[0]?.valeur ?? '';
+}
+
 /**
  * Champs d'un formulaire (rendu des champs de PageInsert) : libelle et zone de saisie, liste deroulante ou date.
  * Chaque saisie met a jour l'objet valeurs. A placer dans un el('div.input-container', ...).
@@ -28,13 +41,18 @@ export function champs(rendus: ChampRendu[], valeurs: Valeurs): HTMLElement[] {
 function zone(c: ChampRendu, valeurs: Valeurs): HTMLElement {
   const maj = (ev: Event) => (valeurs[c.nom] = (ev.target as HTMLInputElement).value);
   switch (c.saisie) {
-    case 'liste':
+    case 'liste': {
+      const valeur = valeurs[c.nom] ?? '';
+      // valeur enregistree qui n'est plus proposee (client devenu inactif...) : elle reste affichee et gardee
+      const absente = valeur !== '' && !c.options.some((o) => o.valeur === valeur);
       return el(
         'select.form-control',
         { id: c.nom, name: c.nom, onchange: maj },
-        c.estVide && el('option', { value: '', selected: !valeurs[c.nom] }, c.libelleVide),
-        c.options.map((o) => el('option', { value: o.valeur, selected: o.valeur === valeurs[c.nom] }, o.libelle)),
+        c.estVide && el('option', { value: '', selected: !valeur }, c.libelleVide),
+        absente && el('option', { value: valeur, selected: true }, valeur + ' (valeur actuelle)'),
+        c.options.map((o) => el('option', { value: o.valeur, selected: o.valeur === valeur }, o.libelle)),
       );
+    }
     case 'date':
       return el('input.form-control', {
         type: 'date',
@@ -104,7 +122,8 @@ export async function formulaire(d: PageSaisie, id?: string, defauts: Params = {
   } else {
     for (const c of s.champs) initiales[c.nom] = enTexte(c.defaut);
     for (const [nom, c] of Object.entries(d.champs)) {
-      if (typeof c !== 'string' && c.defaut !== undefined) initiales[nom] = typeof c.defaut === 'function' ? c.defaut() : c.defaut;
+      const defaut = typeof c === 'string' ? undefined : valeurDefaut(c);
+      if (defaut !== undefined) initiales[nom] = defaut;
     }
     for (const c of s.champs) {
       const x = defauts[c.nom];
@@ -112,6 +131,7 @@ export async function formulaire(d: PageSaisie, id?: string, defauts: Params = {
     }
   }
   const rendus = await preparerChamps(s.champs, d.champs, d.caches ?? [], s.cle);
+  if (!id) choisirPremiers(rendus, initiales);
   let valeurs: Valeurs = { ...initiales };
   const zoneChamps = el('div.input-container', champs(rendus, valeurs));
 
@@ -120,16 +140,22 @@ export async function formulaire(d: PageSaisie, id?: string, defauts: Params = {
     remplir(zoneChamps, champs(rendus, valeurs));
   };
 
+  const bouton = el('button.btn.btn-primary.pull-right', { type: 'submit', style: 'margin-right: 0;' }, 'Enregistrer') as HTMLButtonElement;
   const enregistrer = async (ev: Event) => {
     ev.preventDefault();
     const p: Params = { nomtable: d.nomtable || undefined };
     for (const c of s.champs) p[c.nom] = valeurs[c.nom] ?? '';
+    // un seul envoi a la fois : un double clic n'enregistre pas deux fois
+    bouton.disabled = true;
     try {
       const r = await apj.crud(id ? 'update' : 'insert', d.classe, p);
       if (d.retour) naviguer(d.retour, { id: r.id });
-      else if (d.apres) naviguer(d.apres);
+      else if (typeof d.apres === 'string') naviguer(d.apres);
+      else if (d.apres) naviguer(d.apres.page, d.apres.params);
     } catch (e) {
       alerte(e);
+    } finally {
+      bouton.disabled = false;
     }
   };
 
@@ -142,13 +168,65 @@ export async function formulaire(d: PageSaisie, id?: string, defauts: Params = {
       el(
         'div.box-footer.borderless.nopadding',
         { style: 'margin-top: 1rem;' },
-        el('button.btn.btn-primary.pull-right', { type: 'submit', style: 'margin-right: 0;' }, 'Enregistrer'),
+        bouton,
         el(
           'button.btn.btn-secondary.pull-right',
           { type: 'button', style: 'margin-right: 15px;', onclick: reinitialiser },
           'Réinitialiser',
         ),
       ),
+    ),
+  );
+}
+
+/** Formulaire qui n'enregistre pas une classe mais lance une action : formulaireAction({ champs, libelle, action }). */
+export interface FormulaireAction {
+  /** champs, comme pageSaisie : liste(...), choix(...), { libelle, saisie: 'date', defaut } */
+  champs: Record<string, string | ChampSaisie>;
+  /** libelle du bouton */
+  libelle: string;
+  /** recoit les valeurs saisies : (v) => apj.executer('caisse.MouvementCaisse', 'virer', v) */
+  action: (valeurs: Valeurs) => Promise<unknown>;
+  /** page ouverte quand l'action a reussi */
+  apres: { page: string; params?: Params };
+}
+
+/**
+ * Formulaire libre : ses champs ne sont pas ceux d'une classe, ils sont envoyes a une methode metier.
+ *   await formulaireAction({
+ *     champs: { montant: 'Montant (Ar)', date_mouvement: { libelle: 'Date', saisie: 'date', defaut: aujourdhui } },
+ *     libelle: 'Virer', action: (v) => apj.executer('caisse.MouvementCaisse', 'virer', v), apres: { page: 'tresorerie/journal' },
+ *   })
+ */
+export async function formulaireAction(f: FormulaireAction): Promise<HTMLElement> {
+  const structure: Champ[] = Object.entries(f.champs).map(([nom, c]) => ({
+    nom,
+    type: typeof c !== 'string' && c.saisie === 'date' ? 'date' : typeof c !== 'string' && c.saisie === 'nombre' ? 'nombre' : 'texte',
+  }));
+  const rendus = await preparerChamps(structure, f.champs, [], '');
+  const valeurs: Valeurs = {};
+  for (const [nom, c] of Object.entries(f.champs)) valeurs[nom] = (typeof c === 'string' ? undefined : valeurDefaut(c)) ?? '';
+  choisirPremiers(rendus, valeurs);
+  const bouton = el('button.btn.btn-primary.pull-right', { type: 'submit', style: 'margin-right: 0;' }, f.libelle) as HTMLButtonElement;
+  const envoyer = async (ev: Event) => {
+    ev.preventDefault();
+    bouton.disabled = true;
+    try {
+      await f.action(valeurs);
+      naviguer(f.apres.page, f.apres.params);
+    } catch (e) {
+      alerte(e);
+    } finally {
+      bouton.disabled = false;
+    }
+  };
+  return el(
+    'form',
+    { onsubmit: envoyer },
+    el(
+      'div.col-md-12.cardradius',
+      el('div.input-container', champs(rendus, valeurs)),
+      el('div.box-footer.borderless.nopadding', { style: 'margin-top: 1rem;' }, bouton),
     ),
   );
 }

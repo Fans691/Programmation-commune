@@ -21,9 +21,9 @@ export function lien(page: string, params: Params, ...contenu: Enfant[]): HTMLEl
   return el('a', { href: url, onclick: (ev: MouseEvent) => ouvrirLien(ev, url) }, ...contenu);
 }
 
-/** Titre d'une page (h1.box-title des fiches), avec la fleche de retour vers la page retour. */
-export function titre(contenu: Enfant, retour?: string): HTMLElement {
-  return el('h1.box-title', retour && lien(retour, {}, el('i.fa.fa-angle-left')), contenu);
+/** Titre d'une page (h1.box-title des fiches), avec la fleche de retour vers la page retour (et ses parametres). */
+export function titre(contenu: Enfant, retour?: string, params: Params = {}): HTMLElement {
+  return el('h1.box-title', retour && lien(retour, params, el('i.material-symbols-rounded', { title: 'Retour' }, 'chevron_left')), contenu);
 }
 
 /** Boite d'une fiche, pleine largeur (box-fiche du gabarit). */

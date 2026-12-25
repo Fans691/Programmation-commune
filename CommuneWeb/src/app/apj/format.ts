@@ -10,6 +10,16 @@ export function nombre(v: unknown): string {
   return NOMBRE.format(n).replace(/[\u00A0\u202F]/g, ' '); // espaces insecables du format francais -> espace simple
 }
 
+/** Nombre saisi au clavier -> nombre : "1 500,5" -> 1500.5 ; 0 si vide ou invalide. */
+export function versNombre(v: unknown): number {
+  const n = Number(
+    String(v ?? '')
+      .replace(/[\s\u00A0\u202F]/g, '')
+      .replace(',', '.'),
+  );
+  return isNaN(n) ? 0 : n;
+}
+
 /** Montant en ariary : "10 000 Ar". */
 export function ariary(v: unknown): string {
   return nombre(v ?? 0) + ' Ar';

@@ -6,7 +6,7 @@ import { texte } from './format';
 
 /** Lien complet : page, champ dont la valeur est passee, nom du parametre. */
 export interface LienComplet {
-  page: string;
+  page: string | ((ligne: Ligne) => string);
   valeur?: string;
   param?: string;
 }
@@ -37,5 +37,5 @@ export function cible(l: LienComplet | undefined, ligne: Ligne, defaut: string):
   if (!l) return {};
   const v = ligne[l.valeur ?? defaut];
   if (v === null || v === undefined || v === '') return {};
-  return { page: l.page, params: { [l.param ?? 'id']: v } };
+  return { page: typeof l.page === 'function' ? l.page(ligne) : l.page, params: { [l.param ?? 'id']: v } };
 }

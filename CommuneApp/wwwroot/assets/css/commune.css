@@ -40,3 +40,16 @@
   /* Bootstrap imprime tout le texte en noir : le filigrane garde sa couleur pale */
   .acte-document .filigrane{color:rgba(200,0,0,.13) !important}
 }
+
+/* 3. Document d'une vente ou d'un achat (pages/commerce/document.ts) : meme cadre que les actes, avec le tableau des articles. */
+.acte-document .articles{margin:16px 0}
+.acte-document .articles th,.acte-document .articles td{border:1px solid #111;padding:4px 7px;font-size:14px;text-align:left}
+.acte-document .articles .droite{text-align:right;white-space:nowrap}
+.acte-document .pied .signature{width:auto}
+.acte-document > p{margin:0 0 10px;text-align:left}
+
+/* 4. Tableau de saisie des lignes d'un document (apj/lignes.ts) : champs ajustes a la largeur de leur colonne. */
+.saisie-lignes .form-control{min-width:0;padding:6px 8px}
+.saisie-lignes > tbody > tr > td{vertical-align:middle !important}
+.saisie-lignes .btn-sm{padding:2px 4px;line-height:1}
+.saisie-lignes .btn-sm .material-symbols-rounded{font-size:18px}

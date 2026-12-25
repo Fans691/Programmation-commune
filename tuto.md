@@ -10,7 +10,7 @@ Ce guide montre, pas à pas, comment ajouter une fonctionnalité complète : la 
 1. La base : une migration
 2. Les classes métier (C#)
 3. L'API : rien à écrire (et comment l'affichage et le serveur communiquent)
-4. L'affichage (TypeScript) en détail : lister, filtrer, colonnes et liens, créer / modifier, fiche, boutons, page écrite en TypeScript, onglets, exemple complet
+4. L'affichage (TypeScript) en détail : lister, filtrer, colonnes et liens, créer / modifier, fiche, boutons, page écrite en TypeScript, onglets, exemple complet, document à lignes
 5. Déclarer les pages et le menu
 6. Compiler et tester
 7. Erreurs fréquentes
@@ -1473,6 +1473,94 @@ export async function ReservationFiche(p: ParamsPage): Promise<Enfant> {
 
 ---
 
+### 4.11 Un document avec des lignes : `pageSaisieLignes`
+
+Une facture ou un bon de commande, c'est **un en-tête et des lignes** : deux tables (la mère et ses filles), enregistrées ensemble. C'est `PageInsertMultiple` + `apresMultiple.jsp` d'APJ. Exemple réel du projet : la demande d'achat (`Metier/achat/`, `pages/achat/demande.ts`).
+
+**La base** : la table fille a une colonne vers sa mère (`ACHAT_DEMANDE_LIGNE.ID_DEMANDE`).
+
+**Le C#** : la mère hérite de `ClassMere`, la ligne de `ClassFille`. La mère dit quelle est sa classe fille et quelle colonne les relie :
+
+```csharp
+public class Demande : Document {          // Document : ClassMere (Metier/commerce/Document.cs)
+    public override string getNomClasseFille() { return "achat.DemandeLigne"; }
+    public override string getLiaisonFille() { return "id_demande"; }
+}
+public class DemandeLigne : LigneDocument {   // LigneDocument : ClassFille
+    public override string getNomClasseMere() { return "achat.Demande"; }
+    public override string getLiaisonMere() { return "id_demande"; }
+}
+```
+
+**Le TypeScript** : `champs` décrit l'en-tête comme dans `pageSaisie`, `lignes` décrit les colonnes du tableau.
+
+```ts
+export const DemandeSaisie = pageSaisieLignes({
+  titre: "Nouvelle demande d'achat",
+  titreModif: "Modification d'une demande d'achat",
+  classe: 'achat.Demande',                       // la mère
+  champs: {                                      // l'en-tête ; un champ non décrit est caché
+    id_commune: liste('Commune', 'commune.Commune', 'nom'),
+    objet: 'Objet de la demande',
+    date_demande: { libelle: 'Date de la demande', defaut: aujourdhui },
+  },
+  lignes: {
+    titre: 'Articles demandés',
+    classe: 'achat.DemandeLigne',                // la fille
+    liaison: 'id_demande',                       // sa colonne vers la mère
+    champs: {                                    // les colonnes saisies
+      id_article: {
+        ...liste('Article', 'article.ArticleLib', 'nom_complet'),
+        recopier: { designation: 'libelle', prix_unitaire: 'prix_achat' },   // l'article choisi remplit ces colonnes
+      },
+      designation: 'Désignation',
+      quantite: { libelle: 'Quantité', defaut: '1' },
+      prix_unitaire: 'Prix estimé (Ar)',
+    },
+    calculs: { montant: ['Estimation', (ligne) => ariary(montantHt(ligne))] },            // colonne calculée en direct
+    totaux: (lignes) => [['Total estimé', ariary(lignes.reduce((s, l) => s + montantHt(l), 0))]],   // sous le tableau
+  },
+  retour: 'achat/demande-fiche',
+});
+```
+
+| Propriété de `lignes` | Rôle |
+|---|---|
+| `champs` | colonnes : `'Libellé'`, `liste(...)`, `{ libelle, defaut, largeur }`, `{ libelle, saisie: 'affiche' }` (lecture seule) |
+| `recopier` | sur une liste : `{ champ de la ligne: 'colonne de l'objet choisi' }` |
+| `calculs` | `{ nom: ['Titre', (ligne, entete) => texte] }`, recalculé à chaque frappe |
+| `totaux` | `(lignes, entete) => [['Libellé', 'valeur'], ...]` |
+| `fixes: true` | les lignes viennent d'un autre document (réception, livraison) : on change les quantités, on n'ajoute rien |
+| `requis` | champ qui fait compter la ligne (`'quantite'` : une quantité 0 est ignorée) ; le premier champ par défaut |
+
+Comportements : une ligne vide apparaît toute seule quand on choisit un article ; les lignes vides ne sont pas envoyées ; en modification, une ligne retirée est supprimée ; tout est enregistré ou rien (une seule transaction).
+
+**Partir d'un autre document** : `depart` donne l'en-tête et les lignes du nouveau document d'après l'adresse. Ici, le bon de commande d'une demande (`?id_demande=...`) propose ce qui reste à commander :
+
+```ts
+depart: async (p) => {
+  const lignes = await apj.tout('achat.DemandeLigneLib', { eq_id_demande: p['id_demande'] });
+  return {
+    entete: { id_demande: p['id_demande'] },
+    lignes: lignes.filter((l) => l.reste_a_commander > 0)
+      .map((l) => ({ id_article: l.id_article, id_demande_ligne: l.id, quantite: l.reste_a_commander, prix_unitaire: l.prix_unitaire })),
+  };
+},
+```
+
+**La fiche** d'un tel document utilise trois facilités de `pageFiche` : `champs` (seulement ces champs, dans l'ordre), `bandeau` (message calculé) et `onglets` ; et les boutons d'état :
+
+```ts
+modifiable: (d) => d.etat === 1,        // Modifier et Supprimer seulement tant que ce n'est pas validé
+boutons: [
+  annulation('Refuser', 'achat.Demande', 'Refuser cette demande ?', (d) => d.etat === 1),        // ClassEtat.annuler
+  validation('Approuver', 'achat.Demande', 'Approuver cette demande ?', (d) => d.etat === 1),    // ClassEtat.validerObject
+  methode('Vente comptant', 'vente.Facture', 'vendreComptant', 'Encaisser ?', (f) => f.etat === 1),   // une [ApiMethode]
+],
+```
+
+---
+
 ## 5. Déclarer les pages et le menu
 
 ### Les pages : `CommuneWeb/src/app/routes.ts`
@@ -1552,4 +1640,4 @@ Si `npm run build` affiche une erreur `TS...`, elle indique le fichier et la lig
 5. **Routes** : lignes `page(...)` dans `CommuneWeb/src/app/routes.ts`.
 6. **Compiler et tester** : `run.bat`.
 
-Pour aller plus loin : `CommuneWeb/README.md` (moteur d'affichage) et les modules existants, qui suivent exactement ce modèle (`Metier/fokotany/Fokotany.cs` + `pages/commune/commune.ts` pour un module simple ; `Metier/acte/` + `pages/acte/` pour un module complet).
+Pour aller plus loin : `CommuneWeb/README.md` (moteur d'affichage) et les modules existants, qui suivent exactement ce modèle (`Metier/fokotany/Fokotany.cs` + `pages/commune/commune.ts` pour un module simple ; `Metier/acte/` + `pages/acte/` pour un module complet ; `Metier/achat/` + `pages/achat/` pour des documents à lignes).

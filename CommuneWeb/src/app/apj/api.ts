@@ -89,6 +89,16 @@ export const apj = {
   },
 
   /**
+   * Document a lignes (apresMultiple) : acte = insert | update, en-tete, puis lignes (champ -> valeur). Le serveur recoit
+   * id_article_0, quantite_0, id_article_1... ; en modification, une ligne absente est supprimee. Tout ou rien.
+   */
+  multiple(acte: 'insert' | 'update', classe: string, entete: Params, lignes: Params[]): Promise<{ id: string }> {
+    const p: Params = { ...entete, acte, classe, ids: lignes.map((_, i) => i).join(',') };
+    lignes.forEach((ligne, i) => Object.entries(ligne).forEach(([champ, v]) => (p[champ + '_' + i] = v)));
+    return post<{ id: string }>('/api/multiple', p);
+  },
+
+  /**
    * Methode [ApiMethode] d'une classe metier, en lecture (rien n'est enregistre) :
    *   const r = await apj.appeler<Resume>('acte.TypeActe', 'recette', { id })
    */

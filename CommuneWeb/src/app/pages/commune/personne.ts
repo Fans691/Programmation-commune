@@ -24,7 +24,8 @@ import {
   suppression,
   titre,
 } from '../../apj';
-import { PersonneActes, PersonneFamille, PersonneLogements, PersonneMouvements } from './personne-onglets';
+import { VENTE } from '../commerce/commun';
+import { PersonneActes, PersonneFactures, PersonneFamille, PersonneLogements, PersonneMouvements } from './personne-onglets';
 
 /** commune/personne-liste : population (vue PERSONNE_LIB : statut, situation matrimoniale). */
 export const PersonneListe = pageListe({
@@ -182,9 +183,10 @@ const ONGLETS = [
   onglet('personne-mouvements', 'Mouvements', PersonneMouvements),
   onglet('personne-actes', 'Actes (demandeur / bénéficiaire)', PersonneActes),
   onglet('personne-famille', 'Situation matrimoniale et famille', PersonneFamille),
+  onglet(VENTE.ongletFactures, 'Factures et devis', PersonneFactures),
 ];
 
-/** commune/personne-fiche : fiche d'une personne (statut, identite) et onglets logements, mouvements, actes, famille. */
+/** commune/personne-fiche : fiche d'une personne (statut, identite) et onglets logements, mouvements, actes, famille, factures. */
 export async function PersonneFiche(p: ParamsPage): Promise<Enfant> {
   const f = await apj.get<FichePersonne>('/api/personne/fiche', { id: p['id'] });
   const personne = f.objet;

@@ -2,7 +2,7 @@
 // moteur affiche avec le gabarit APJ ; la route la declare avec page(...) de ../routes.ts.
 
 import { alerte, apj } from './api';
-import { naviguer } from './routeur';
+import { naviguer, recharger } from './routeur';
 import {
   Bouton,
   ChampSaisie,
@@ -15,6 +15,7 @@ import {
   PageFiche,
   PageListe,
   PageSaisie,
+  PageSaisieLignes,
   Params,
 } from './types';
 
@@ -45,6 +46,23 @@ export function pageListe(page: PageListe): PageListe {
  */
 export function pageSaisie(page: PageSaisie): PageSaisie {
   return { ...page, genre: 'saisie' };
+}
+
+/**
+ * Page de saisie d'un document a lignes (PageInsertMultiple + apresMultiple) : en-tete, puis tableau de lignes ; tout
+ * est enregistre ensemble. Creation, et modification avec &acte=update&id=...
+ *   export const DemandeSaisie = pageSaisieLignes({
+ *     titre: "Nouvelle demande d'achat", classe: 'achat.Demande',
+ *     champs: { id_commune: liste('Commune', 'commune.Commune', 'nom'), objet: 'Objet' },
+ *     lignes: {
+ *       classe: 'achat.DemandeLigne', liaison: 'id_demande',
+ *       champs: { id_article: liste('Article', 'article.ArticleLib', 'nom_complet'), quantite: 'Quantité' },
+ *     },
+ *     retour: 'achat/demande-fiche',
+ *   });
+ */
+export function pageSaisieLignes(page: PageSaisieLignes): PageSaisieLignes {
+  return { ...page, genre: 'saisieLignes' };
 }
 
 /**
@@ -127,6 +145,38 @@ export function parametresBouton(b: Bouton, objet: Ligne): Params {
 }
 
 // ===================== actions communes =====================
+
+/** Demande confirmation, lance l'action, puis reaffiche la page ; message metier en cas de refus. */
+async function confirmer(question: string, action: () => Promise<unknown>): Promise<void> {
+  if (!confirm(question)) return;
+  try {
+    await action();
+    recharger();
+  } catch (e) {
+    alerte(e);
+  }
+}
+
+/**
+ * Bouton qui valide l'objet affiche (ClassEtat.validerObject), affiche seulement si la condition est vraie :
+ *   validation('Approuver', 'achat.Demande', 'Approuver cette demande ?', (demande) => demande.etat === 1)
+ */
+export function validation(libelle: string, classe: string, question: string, si?: Bouton['si']): Bouton {
+  return { libelle, si, action: (objet) => confirmer(question, () => apj.crud('valider', classe, { id: objet.id })) };
+}
+
+/** Bouton qui annule l'objet affiche (ClassEtat.annuler) : annulation('Annuler', 'achat.Commande', 'Annuler ce bon ?', condition). */
+export function annulation(libelle: string, classe: string, question: string, si?: Bouton['si']): Bouton {
+  return { libelle, si, style: 'secondary', action: (objet) => confirmer(question, () => apj.crud('annuler', classe, { id: objet.id })) };
+}
+
+/**
+ * Bouton qui appelle une methode [ApiMethode] de la classe metier avec l'identifiant de l'objet affiche :
+ *   methode('Vente comptant', 'vente.Facture', 'vendreComptant', 'Encaisser et livrer ?', (facture) => facture.etat === 1)
+ */
+export function methode(libelle: string, classe: string, nom: string, question: string, si?: Bouton['si']): Bouton {
+  return { libelle, si, action: (objet) => confirmer(question, () => apj.executer(classe, nom, { id: objet.id })) };
+}
 
 /**
  * Suppression (lien "Supprimer" vers apresTarif.jsp?acte=delete) : confirmation, UserEJB.deleteObject

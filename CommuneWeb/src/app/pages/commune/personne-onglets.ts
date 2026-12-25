@@ -1,6 +1,8 @@
-// Onglets de la fiche personne : trois listes decrites (filtrees sur la personne) et la famille.
+// Onglets de la fiche personne : trois listes decrites (filtrees sur la personne), la famille, et ce qu'elle a achete a la commune.
 
-import { Enfant, apj, el, intervalle, lien, ongletListe, situation } from '../../apj';
+import { Enfant, apj, ariary, bouton, boutons, el, intervalle, lien, ongletListe, situation, somme, tableau } from '../../apj';
+import { VENTE } from '../commerce/commun';
+import { ongletReleve } from '../commerce/releve';
 
 /** Onglet "Historique des logements" (vue ADRESSE_LIB, table ADRESSE). */
 export const PersonneLogements = ongletListe({
@@ -132,5 +134,64 @@ export async function PersonneFamille(id: string): Promise<Enfant> {
       entete('Lien', 'Personne', 'Date de naissance', 'Acte'),
       el('tbody', famille),
     ),
+  );
+}
+
+/** Onglet "Factures et devis" : la personne est le client des ventes (vues VENTE_FACTURE_LIB et VENTE_COMMANDE_LIB). */
+export async function PersonneFactures(id: string): Promise<Enfant> {
+  const [{ objet: personne }, factures, devis] = await Promise.all([
+    apj.objet('personne.PersonneLib', id),
+    apj.tout('vente.FactureLib', { eq_id_client: id, eq_type_facture: 'FACTURE', ordre: 'date_facture desc, id desc' }),
+    apj.tout('vente.CommandeLib', { eq_id_client: id, ordre: 'date_commande desc, id desc' }),
+  ]);
+  const habitant = () => personne.statut === 'Resident';
+  const du = somme(
+    factures.filter((f) => f.montant_reste > 0),
+    'montant_reste',
+  );
+  const avoir = -somme(
+    factures.filter((f) => f.montant_reste < 0),
+    'montant_reste',
+  );
+  return el(
+    'div.box-body',
+    du > 0 && el('div.alert.alert-warning', 'Reste dû : ', el('b', ariary(du))),
+    avoir > 0 && el('div.alert.alert-info', 'Avoir disponible (à rembourser, ou à utiliser sur une facture) : ', el('b', ariary(avoir))),
+    el(
+      'div.btn-toolbar',
+      boutons([
+        { ...bouton('Nouvelle vente', 'vente/facture-saisie', { id_client: id }), si: habitant },
+        { ...bouton('Nouveau devis', 'vente/commande-saisie', { id_client: id }), style: 'secondary', si: habitant },
+        { ...bouton('Régler ses factures', 'vente/reglement', { id }), style: 'secondary', si: () => du > 0 },
+      ]),
+    ),
+    el('h4', 'Factures'),
+    tableau(
+      {
+        colonnes: {
+          numero_lib: 'N°',
+          date_facture: 'Date',
+          nom_commune: 'Commune',
+          montant_ttc: 'Montant TTC',
+          montant_reste: 'Reste à payer',
+          situation: 'Paiement',
+          livraison: 'Livraison',
+        },
+        liens: { numero_lib: 'vente/facture-fiche' },
+      },
+      factures,
+      { vide: 'Aucune facture', condense: true },
+    ),
+    el('h4', 'Devis et commandes'),
+    tableau(
+      {
+        colonnes: { numero: 'N°', date_commande: 'Date', nom_commune: 'Commune', montant_ttc: 'Montant TTC', situation: 'Situation' },
+        liens: { numero: 'vente/commande-fiche' },
+      },
+      devis,
+      { vide: 'Aucun devis', condense: true },
+    ),
+    el('h4', 'Relevé de compte'),
+    await ongletReleve(VENTE)(id),
   );
 }

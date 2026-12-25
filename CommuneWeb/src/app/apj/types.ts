@@ -52,8 +52,9 @@ export interface Option {
 /**
  * Lien d'une colonne ou d'un champ vers une page, avec ?id=<valeur> :
  * 'commune/commune-fiche' (valeur = cle de la ligne) ou { page: 'commune/personne-fiche', valeur: 'id_personne' }.
+ * La page peut dependre de la ligne : { page: (l) => (l.type_facture === 'AVOIR' ? 'vente/avoir-fiche' : 'vente/facture-fiche') }.
  */
-export type Lien = string | { page: string; valeur?: string; param?: string };
+export type Lien = string | { page: string | ((ligne: Ligne) => string); valeur?: string; param?: string };
 
 /**
  * Critere de recherche (listeCrt / listeInt de PageRecherche) : ecrit avec intervalle(...), choix(...) (choix fixes,
@@ -82,7 +83,8 @@ export interface SourceListe {
 /** Champ d'un formulaire (PageInsert : setLibelle, Liste, setDefaut). */
 export interface ChampSaisie {
   libelle?: string;
-  saisie?: 'texte' | 'date' | 'liste' | 'zone';
+  /** affiche : valeur en lecture seule (colonne d'un tableau de lignes) */
+  saisie?: 'texte' | 'nombre' | 'date' | 'liste' | 'zone' | 'affiche';
   /** choix fixes, ou adresse d'une servlet qui renvoie les choix ('/api/acte/classes') */
   options?: Option[] | string;
   /** liste deroulante chargee depuis une classe */
@@ -123,8 +125,8 @@ export interface Recherche extends Tableau {
   classe: string;
   /** criteres du filtre : champ -> libelle, ou intervalle(...), choix(...) */
   criteres?: Record<string, string | Critere>;
-  /** colonnes totalisees dans la recapitulation */
-  somme?: string[];
+  /** colonnes totalisees dans la recapitulation : ['montant'], ou avec leur titre { montant: 'Total (Ar)' } */
+  somme?: string[] | Record<string, string>;
   /** tri par defaut, ex. 'date_acte desc, id desc' */
   ordre?: string;
   /** titre du fichier exporte */
@@ -143,6 +145,8 @@ export interface PageListe extends Recherche {
   boutons?: Bouton[];
   /** paragraphe sous les boutons */
   remarque?: string;
+  /** criteres fixes, toujours appliques : { eq_type_bon: 'LIVRAISON' } */
+  filtres?: Params;
 }
 
 /** Page de saisie (PageInsert + apresTarif) : creation, et modification avec &acte=update&id=... */
@@ -163,8 +167,67 @@ export interface PageSaisie {
   caches?: string[];
   /** fiche ouverte apres l'enregistrement, avec ?id=<id> */
   retour?: string;
-  /** page ouverte apres l'enregistrement, sans id (si pas de fiche) */
-  apres?: string;
+  /** page ouverte apres l'enregistrement, sans l'id enregistre : 'acte/acte-liste' ou { page, params } */
+  apres?: string | { page: string; params: Params };
+}
+
+/** Colonne du tableau de lignes d'un document (pageSaisieLignes). */
+export interface ChampLigne extends ChampSaisie {
+  /** liste : colonnes de l'objet choisi recopiees dans la ligne : { prix_unitaire: 'prix_vente', tva: 'tva' } */
+  recopier?: Record<string, string>;
+  /** vrai : valeur affichee sans pouvoir la changer (article d'une ligne de commande) */
+  fige?: (ligne: Ligne) => boolean;
+  /** largeur de la colonne, ex. '30%' */
+  largeur?: string;
+}
+
+/** Tableau des lignes d'un document : colonnes saisies, colonnes calculees, totaux. */
+export interface SaisieLignes {
+  /** titre au-dessus du tableau */
+  titre?: string;
+  /** classe des lignes enregistrees (ClassFille), ex. 'vente.FactureLigne' */
+  classe: string;
+  /** colonne qui relie la ligne au document, ex. 'id_facture' */
+  liaison: string;
+  /** classe lue pour modifier un document (vue _LIB, avec les libelles) ; la classe enregistree par defaut */
+  lecture?: string;
+  /** colonnes, dans l'ordre : champ -> libelle, ou liste(...), { libelle, saisie: 'affiche' }... */
+  champs: Record<string, string | ChampLigne>;
+  /** colonnes calculees pendant la saisie : { montant: ['Montant', (ligne, entete) => ariary(...)] } */
+  calculs?: Record<string, [string, (ligne: Ligne, entete: Ligne) => string]>;
+  /** totaux sous le tableau : [libelle, valeur] */
+  totaux?: (lignes: Ligne[], entete: Ligne) => [string, string][];
+  /** lignes reprises d'un autre document (reception, livraison, avoir) : pas de ligne ajoutee */
+  fixes?: boolean;
+  /** champ qui fait compter la ligne : vide ou 0, la ligne est ignoree ; premier champ par defaut */
+  requis?: string;
+}
+
+/** Valeurs de depart d'un nouveau document : en-tete et lignes (ex. ce qui reste a facturer d'une commande). */
+export interface Depart {
+  entete?: Ligne;
+  lignes?: Ligne[];
+}
+
+/** Page de saisie d'un document a lignes (PageInsertMultiple + apresMultiple) : en-tete, puis tableau de lignes. */
+export interface PageSaisieLignes {
+  genre?: 'saisieLignes';
+  titre: string;
+  titreModif?: string;
+  texte?: string;
+  /** classe du document (ClassMere), ex. 'vente.Facture' */
+  classe: string;
+  /** champs de l'en-tete : comme pageSaisie */
+  champs: Record<string, string | ChampSaisie>;
+  /** champs de l'en-tete caches ; les champs non decrits sont caches aussi */
+  caches?: string[];
+  lignes: SaisieLignes;
+  /** valeurs de depart d'un nouveau document, d'apres les parametres de la page (?id_commande=...) */
+  depart?: (params: Record<string, string>) => Promise<Depart | null> | Depart | null;
+  /** question posee avant d'enregistrer un document definitif : « Enregistrer cet avoir ? Il est définitif. » */
+  question?: string;
+  /** fiche ouverte apres l'enregistrement, avec ?id=<id> */
+  retour: string;
 }
 
 /** Liste liee affichee sous une fiche (fokontany d'une commune...). */
@@ -190,13 +253,18 @@ export interface Resume {
 /** Page fiche (PageConsulte) : un objet, boutons Modifier / Supprimer, listes liees. */
 export interface PageFiche {
   genre?: 'fiche';
-  titre: string;
+  /** titre fixe, ou calcule depuis l'objet : (facture) => 'Facture ' + facture.numero */
+  titre: string | ((objet: Ligne) => string);
   /** classe lue, en general une vue XLib */
   classe: string;
   /** page de retour (fleche du titre, et apres la suppression) */
   retour: string;
   /** libelles des champs ; les autres champs gardent leur nom */
   libelles?: Record<string, string>;
+  /** a la place de libelles : seulement ces champs, dans cet ordre (champ -> libelle) */
+  champs?: Record<string, string>;
+  /** message en tete de la fiche (situation, ce qui reste a faire), calcule depuis l'objet */
+  bandeau?: (objet: Ligne) => Enfant | Promise<Enfant>;
   /** champs caches */
   masques?: string[];
   /** liens sur des champs : champ -> page (valeur = le champ) */
@@ -209,9 +277,13 @@ export interface PageFiche {
   modifier?: string;
   /** suppression : bouton Supprimer (classe enregistree, question de confirmation) */
   supprimer?: { classe: string; question: string };
+  /** boutons Modifier et Supprimer affiches seulement si la condition est vraie (document pas encore valide) */
+  modifiable?: (objet: Ligne) => boolean;
   /** autres boutons du pied, de gauche a droite (a droite du bouton Modifier) */
   boutons?: Bouton[];
   listes?: ListeLiee[];
+  /** onglets sous la fiche (&tab=code) ; la fiche prend alors toute la largeur */
+  onglets?: Onglet[];
 }
 
 /** Onglet liste d'une fiche : liste filtree sur l'identifiant de la fiche (sans pagination). */
@@ -243,7 +315,7 @@ export interface Onglet {
 export interface ChampRendu {
   nom: string;
   libelle: string;
-  saisie: 'texte' | 'nombre' | 'date' | 'liste' | 'zone';
+  saisie: 'texte' | 'nombre' | 'date' | 'liste' | 'zone' | 'affiche';
   options: Option[];
   estVide: boolean;
   libelleVide: string;

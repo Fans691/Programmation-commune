@@ -124,6 +124,15 @@ namespace personne
             }
         }
 
+        // une personne qui a des factures ou des devis (elle est le client des ventes) reste dans le registre
+        public override void controlerDelete(Connection c) {
+            string filtre = " and id_client = '" + id.Replace("'", "''") + "' and rownum = 1";
+            if (CGenUtil.rechercher(new vente.Facture(), null, null, c, filtre).Length > 0
+                    || CGenUtil.rechercher(new vente.Commande(), null, null, c, filtre).Length > 0) {
+                throw new Exception(getValColLibelle() + " a des factures ou des devis : cette personne ne se supprime pas");
+            }
+        }
+
         public override void construirePK(Connection c) {
             this.preparePk("PRS", "getseq_personne");
             this.setId(makePK(c));

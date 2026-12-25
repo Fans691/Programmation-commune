@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using JavaCompat;
 using affichage;
 using bean;
@@ -6,6 +7,8 @@ using user;
 using utilitaire;
 using BeanChamp = bean.Champ;
 using CGenUtil = bean.CGenUtil;
+using ClassFille = bean.ClassFille;
+using ClassMere = bean.ClassMere;
 
 namespace CommuneApp.Web.Api
 {
@@ -197,6 +200,68 @@ namespace CommuneApp.Web.Api
                     throw new Exception("Action inconnue : " + acte);
             }
             return new JSONObject().put("id", id ?? "");
+        }
+    }
+
+    /// <summary>
+    /// POST /api/multiple : document a lignes (ClassMere et ses ClassFille), meme logique que pages/apresMultiple.jsp :
+    ///   acte=insert : PageInsertMultiple(mere, fille, requete) puis UserEJB.createObjectMultiple
+    ///   acte=update : UserEJB.updateObjectMultiple ; les lignes retirees du formulaire sont supprimees
+    /// Parametres : acte, classe (la mere : elle donne sa classe fille et la colonne de liaison), les champs de la mere,
+    /// ids = indices des lignes ("0,1,2") et les champs de chaque ligne suivis de son indice (id_article_0, quantite_0...).
+    /// Une seule transaction, tout ou rien. Reponse : {id}.
+    /// </summary>
+    [WebServlet(name = "ApiMultiple", urlPatterns = new[] { "/api/multiple" })]
+    public class MultipleServlet : ApiServlet
+    {
+        protected override object ecrire(HttpServletRequest req, UserEJB u)
+        {
+            string acte = obligatoire(req, "acte");
+            ClassMere mere = ApjJson.instancier(req.getParameter("classe")) as ClassMere;
+            if (mere == null) throw new Exception("Cette classe n'a pas de lignes (elle doit heriter de ClassMere)");
+            ClassMAPTable fille = ApjJson.instancier(mere.getNomClasseFille());
+            string[] indices = vide(param(req, "ids")) ? new string[0] : param(req, "ids").Split(',');
+            PageInsertMultiple p = new PageInsertMultiple(mere, fille, req, indices.Length, indices);
+            ClassMere document = (ClassMere) p.getObjectAvecValeur();
+            ClassMAPTable[] lignes = p.getObjectFilleAvecValeur();
+            string liaison = mere.getLiaisonFille();
+            if (acte.Equals("insert", StringComparison.OrdinalIgnoreCase))
+            {
+                ClassMAPTable cree = (ClassMAPTable) u.createObjectMultiple(document, liaison, lignes);
+                return new JSONObject().put("id", cree.getTuppleID());
+            }
+            if (!acte.Equals("update", StringComparison.OrdinalIgnoreCase)) throw new Exception("Action inconnue : " + acte);
+            modifier(document, liaison, fille, lignes, obligatoire(req, "id"), u);
+            return new JSONObject().put("id", document.getTuppleID());
+        }
+
+        private static void modifier(ClassMere document, string liaison, ClassMAPTable fille, ClassMAPTable[] lignes, string id, UserEJB u)
+        {
+            Connection c = new UtilDB().GetConn();
+            try
+            {
+                c.setAutoCommit(false);
+                // lignes du document en base : une ligne modifiee doit en faire partie, une ligne absente du formulaire est supprimee
+                object[] enBase = CGenUtil.rechercher((ClassMAPTable) Activator.CreateInstance(fille.GetType()), null, null, c, " and " + liaison + " = '" + sql(id) + "'");
+                HashSet<string> retirees = new HashSet<string>();
+                foreach (ClassMAPTable l in enBase) retirees.Add(l.getTuppleID());
+                foreach (ClassMAPTable l in lignes)
+                {
+                    if (!vide(l.getTuppleID()) && !retirees.Remove(l.getTuppleID())) throw new Exception("Ligne etrangere au document : " + l.getTuppleID());
+                }
+                string utilisateur = u.getUser().getTuppleID();
+                foreach (ClassMAPTable l in enBase) if (retirees.Contains(l.getTuppleID())) l.deleteToTableWithHisto(utilisateur, c);
+                // lignes connues de la mere (controles), puis enregistrement par le framework : mere, puis chaque ligne
+                document.setFille(Array.ConvertAll(lignes, l => (ClassFille) l));
+                u.updateObjectMultiple(document, liaison, lignes, c);
+                c.commit();
+            }
+            catch
+            {
+                c.rollback();
+                throw;
+            }
+            finally { c.close(); }
         }
     }
 }

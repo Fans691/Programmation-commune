@@ -6,7 +6,6 @@
   "description": "Moteur d'affichage de la Gestion de commune : pages ecrites en TypeScript, compilees dans CommuneApp/wwwroot/app",
   "scripts": {
     "build": "tsc -p tsconfig.json && node build.ts",
-    "surveiller": "node build.ts surveiller",
     "verifier": "tsc -p tsconfig.json"
   },
   "dependencies": {
