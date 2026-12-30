@@ -1,15 +1,620 @@
 # Tutoriel de la Gestion de commune
 
-Ce guide a deux parties :
+> Pour bien lire ce guide dans VS Code, appuyez sur **Ctrl+Shift+V** : les codes et les tableaux s'affichent proprement.
 
-| Partie | Vous apprenez à | Ce qu'il faut avant |
-|---|---|---|
-| **A. Écrire l'affichage Angular à la main** (étapes A0 à A13) | lister, chercher, trier, ouvrir une fiche, créer, modifier, supprimer, avec votre propre code | rien : on prend les fokontany, qui existent déjà dans la base et en C# |
-| **B. Ajouter un module complet** (sections 0 à 8) | créer une table, sa classe C#, puis ses pages avec les raccourcis du moteur | avoir fait la partie A |
+1. **[Exemple pratique](#exemple-pratique)** : où on écrit, quels fichiers créer, comment lister, ajouter, modifier et supprimer. **Commencez ici.**
+2. **[Partie A](#partie-a-écrire-laffichage-angular-à-la-main)** : la suite, pas à pas (chercher, trier, ouvrir une fiche, faire un composant).
+3. **[Partie B](#partie-b-ajouter-un-module-complet)** : ajouter un module complet, avec sa table et sa classe C#.
 
-Chaque étape de la partie A se lit pareil : **on écrit** ce fichier, **on écrit** celui-là, **voici comment ça se lie**, puis **on essaie**.
+---
 
-**Partie A, étape par étape**
+# Exemple pratique
+
+On écrit cette page, de zéro, en 4 étapes :
+
+```
+  Mes catégories
+
+  [ Nom             ] [ Description         ] [Enregistrer]        ◄── étape 2 : ajouter
+
+  Nom                     Description                     Actions
+  Carburant et énergie    Carburant, eau, électricité     [Modifier] [Supprimer]
+  Entretien et voirie     Produits d'entretien, ...       [Modifier] [Supprimer]
+  Fournitures de bureau   Papeterie, ...                  [Modifier] [Supprimer]
+     ▲                                                        ▲           ▲
+     └── étape 1 : lister                étape 3 : modifier ──┘           └── étape 4 : supprimer
+```
+
+Les catégories d'articles existent déjà dans la base et en C#. On écrit donc seulement l'affichage.
+
+## Où on écrit ?
+
+```
+CommuneWeb/src/app/
+├── apj/                           le moteur du projet : on n'y touche pas
+├── pages/                         toutes les pages sont ici
+│   ├── acte/  commune/  stock/    ... (les pages qui existent déjà)
+│   └── apprendre/                 1. À CRÉER    un dossier pour cet exemple
+│       ├── mes-categories.ts      2. À CRÉER    les données et les actions
+│       └── mes-categories.html    3. À CRÉER    ce qu'on voit à l'écran
+└── routes.ts                      4. À CHANGER  l'adresse de la page (2 lignes à ajouter)
+```
+
+**Une nouvelle page = 2 fichiers à créer (un `.ts` et un `.html`, avec le même nom) + 2 lignes à ajouter dans `routes.ts`.**
+
+Pour les créer dans VS Code :
+
+1. À gauche, clic droit sur le dossier `CommuneWeb/src/app/pages`, puis **Nouveau dossier** (*New Folder*). Tapez `apprendre`, puis Entrée.
+2. Clic droit sur `apprendre`, puis **Nouveau fichier** (*New File*). Tapez `mes-categories.ts`, puis Entrée.
+3. Pareil pour `mes-categories.html`.
+4. Après avoir écrit dans un fichier : **Ctrl+S** pour l'enregistrer.
+
+Est-ce qu'on crée toujours les deux fichiers ?
+
+- **Une nouvelle page écrite à la main**, comme ici : oui, un `.ts` et un `.html`.
+- **Une nouvelle page simple avec le moteur** (`pageListe`, `pageSaisie`, `pageFiche`) : un `.ts` seulement. Le moteur s'occupe de l'affichage (étape [A11](#a11-la-même-liste-avec-le-moteur)).
+- **Une page qui existe déjà** : rien à créer. On change son fichier ([comment le trouver](#trouver-le-fichier-dune-page-qui-existe-déjà)).
+- **Une nouvelle table** : d'abord la table et la classe C#, ensuite la page ([partie B](#partie-b-ajouter-un-module-complet)).
+
+## Avant d'écrire : 4 questions
+
+```
+ 1. Quelle adresse ?      apprendre/mes-categories     dossier/fichier, dans pages/
+ 2. Quelle classe C# ?    article.CategorieArticle     dossier.Classe, dans CommuneApp/Metier/
+ 3. Quelles colonnes ?    nom, description             les champs « private » de cette classe
+ 4. Quelles actions ?     lister, ajouter, modifier, supprimer
+```
+
+Pour répondre aux questions 2 et 3, on ouvre la classe `CommuneApp/Metier/article/CategorieArticle.cs` (on la lit, on n'y change rien) :
+
+```csharp
+namespace article                                   // article.
+{
+    public class CategorieArticle : ClassMAPTable   // CategorieArticle   → 'article.CategorieArticle'
+    {
+        private string id;                          // colonne ID          → c.id
+        private string nom;                         // colonne NOM         → c.nom
+        private string description;                 // colonne DESCRIPTION → c.description
+        ...
+```
+
+## Étape 1. Lister
+
+**On écrit** dans `mes-categories.ts` :
+
+```ts
+// 1. On prend les outils écrits dans d'autres fichiers
+import { Component, signal } from '@angular/core'; // les outils d'Angular
+import { Ligne, apj } from '../../apj'; // les outils du projet : apj parle au serveur C#
+
+// 2. On dit à Angular : « la classe juste en dessous est une page »
+@Component({
+  templateUrl: './mes-categories.html', // ce qu'on voit est écrit dans ce fichier
+  host: { class: 'content-wrapper' }, // la page se place à côté du menu
+})
+export class MesCategories {
+  // 3. La boîte qui contient les lignes du tableau (vide au départ)
+  categories = signal<Ligne[]>([]);
+
+  // 4. Angular lance ngOnInit tout seul quand la page s'ouvre
+  ngOnInit() {
+    this.lire();
+  }
+
+  // 5. On demande les lignes au serveur, puis on les met dans la boîte
+  async lire() {
+    const lignes = await apj.tout('article.CategorieArticle', { ordre: 'nom' });
+    this.categories.set(lignes);
+  }
+}
+```
+
+**On écrit** dans `mes-categories.html` :
+
+```html
+<!-- 1. Le titre -->
+<section class="content-header">
+  <h1>Mes catégories</h1>
+</section>
+
+<section class="content">
+  <!-- 2. Le tableau -->
+  <table class="table table-striped table-bordered">
+    <thead>
+      <tr>
+        <th>Nom</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      <!-- 3. On répète <tr> pour chaque ligne de la boîte ; c = la ligne en cours -->
+      @for (c of categories(); track c.id) {
+        <tr>
+          <td>{{ c.nom }}</td>
+          <td>{{ c.description }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
+```
+
+**On ajoute 2 lignes** dans `routes.ts`. La première en haut, sous le dernier `import` :
+
+```ts
+import * as venteFacture from './pages/vente/facture'; // cette ligne existe déjà
+import { MesCategories } from './pages/apprendre/mes-categories'; // NOUVEAU
+```
+
+La deuxième à la fin de la liste `PAGES`, juste avant `];` :
+
+```ts
+  page('tresorerie/caisse-fiche', 'Caisse', tresorerie.CaisseFiche), // cette ligne existe déjà
+  page('apprendre/mes-categories', 'Mes catégories', MesCategories), // NOUVEAU
+];
+```
+
+**On regarde le résultat** (dans VS Code : menu Terminal, puis Nouveau terminal) :
+
+1. Terminal 1 : `.\run.bat`. On le laisse tourner, et on se connecte dans le navigateur.
+2. Terminal 2 : `cd CommuneWeb`, puis `npm run build`.
+3. Dans le navigateur, on tape l'adresse (la page n'est pas dans le menu) : `http://localhost:5080/app/apprendre/mes-categories`
+
+Les catégories de la base s'affichent. Le gabarit met une majuscule à chaque mot du tableau : c'est normal.
+
+**Ensuite, après chaque changement** : Ctrl+S, `npm run build` dans le terminal 2, puis F5 dans le navigateur. En cas d'erreur, `npm run build` donne le fichier et la ligne ([erreurs fréquentes](#erreurs-fréquentes)).
+
+**Voici comment ça se lie** :
+
+```
+ 1. navigateur            /app/apprendre/mes-categories
+                                │ même chemin
+                                ▼
+ 2. routes.ts             page('apprendre/mes-categories', 'Mes catégories', MesCategories)
+                                │ même nom : MesCategories
+                                ▼
+ 3. mes-categories.ts     export class MesCategories {
+                            lire()   apj.tout('article.CategorieArticle')  ───►  CategorieArticle.cs
+                                                                                   │ lit la table
+                            categories = signal([])  ◄──── les lignes ─────────────┘ ARTICLE_CATEGORIE
+                                │ même nom : categories
+                                ▼
+ 4. mes-categories.html   @for (c of categories(); track c.id) {
+                            <td>{{ c.nom }}</td>       nom = « private string nom » dans CategorieArticle.cs
+                          }
+```
+
+**Pour lister, il faut donc 3 choses** :
+
+1. une **boîte** : `categories = signal<Ligne[]>([])` (elle contiendra des lignes, elle est vide au départ) ;
+2. une **méthode** qui remplit la boîte : `lire()` ;
+3. un **`@for`** dans le `.html`, qui affiche la boîte ligne par ligne.
+
+Les mots nouveaux :
+
+- `signal(...)` : une boîte que l'écran surveille. Quand on change son contenu, l'écran change tout seul.
+- `categories()`, avec des parenthèses : ce qu'il y a dans la boîte. `categories.set(...)` : on y met autre chose.
+- `this.` : « de cette page ». On l'écrit dans le `.ts`, jamais dans le `.html`.
+- `await` : on attend la réponse du serveur, puis on continue.
+
+## Étape 2. Ajouter
+
+Il faut deux champs et un bouton. **On remplace** tout le contenu de `mes-categories.ts` :
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms'; // NOUVEAU : permet d'écrire [(ngModel)] dans le .html
+import { Ligne, apj } from '../../apj';
+
+@Component({
+  imports: [FormsModule], // NOUVEAU
+  templateUrl: './mes-categories.html',
+  host: { class: 'content-wrapper' },
+})
+export class MesCategories {
+  categories = signal<Ligne[]>([]);
+
+  nom = signal(''); // NOUVEAU : ce qu'on tape dans le champ Nom
+  description = signal(''); // NOUVEAU : ce qu'on tape dans le champ Description
+
+  ngOnInit() {
+    this.lire();
+  }
+
+  async lire() {
+    const lignes = await apj.tout('article.CategorieArticle', { ordre: 'nom' });
+    this.categories.set(lignes);
+  }
+
+  // NOUVEAU : le bouton Enregistrer
+  async enregistrer() {
+    const valeurs = { nom: this.nom(), description: this.description() };
+    await apj.crud('insert', 'article.CategorieArticle', valeurs); // on enregistre dans la base
+    this.vider(); // on vide les champs
+    this.lire(); // on relit la liste : la nouvelle ligne apparaît
+  }
+
+  // NOUVEAU : vide les champs
+  vider() {
+    this.nom.set('');
+    this.description.set('');
+  }
+}
+```
+
+**On remplace** tout le contenu de `mes-categories.html` :
+
+```html
+<section class="content-header">
+  <h1>Mes catégories</h1>
+</section>
+
+<section class="content">
+  <!-- NOUVEAU : deux champs et un bouton -->
+  <form class="form-inline" (ngSubmit)="enregistrer()">
+    <input name="nom" class="form-control" placeholder="Nom" [(ngModel)]="nom" />
+    <input name="description" class="form-control" placeholder="Description" [(ngModel)]="description" />
+    <button type="submit" class="btn btn-primary">Enregistrer</button>
+  </form>
+
+  <table class="table table-striped table-bordered">
+    <thead>
+      <tr>
+        <th>Nom</th>
+        <th>Description</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (c of categories(); track c.id) {
+        <tr>
+          <td>{{ c.nom }}</td>
+          <td>{{ c.description }}</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
+```
+
+**Voici comment ça se lie** :
+
+```
+ à l'écran                 mes-categories.html                mes-categories.ts
+
+ on tape « Essai »         [(ngModel)]="nom"            ───►  nom = signal('')   la boîte contient « Essai »
+ on clique Enregistrer     (ngSubmit)="enregistrer()"   ───►  async enregistrer() {
+                                                                │
+                                                                │ apj.crud('insert', 'article.CategorieArticle', ...)
+                                                                ▼
+                           CategorieArticle.cs                le C# contrôle, puis enregistre dans la base
+                                                                │
+                                                                ▼
+ « Essai » apparaît        @for (c of categories(); ...) ◄──  lire()   la liste est relue
+```
+
+**On essaie** : `npm run build`, puis F5.
+
+1. Tapez `Essai` dans Nom, puis Enregistrer. La ligne apparaît dans le tableau. C'est une vraie ligne de votre base : on la supprime à l'étape 4.
+2. Laissez Nom vide, puis Enregistrer. Le message « Le nom de la catégorie est obligatoire » s'affiche. Il vient de `CategorieArticle.cs` : **pour les erreurs, il n'y a rien à écrire dans la page.**
+
+## Étape 3. Modifier
+
+Le bouton « Modifier » recopie la ligne dans les champs, puis on utilise le même bouton « Enregistrer ». **On remplace** `mes-categories.ts` :
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Ligne, apj } from '../../apj';
+
+@Component({
+  imports: [FormsModule],
+  templateUrl: './mes-categories.html',
+  host: { class: 'content-wrapper' },
+})
+export class MesCategories {
+  categories = signal<Ligne[]>([]);
+
+  id = signal(''); // NOUVEAU : vide = on ajoute, rempli = on modifie
+  nom = signal('');
+  description = signal('');
+
+  ngOnInit() {
+    this.lire();
+  }
+
+  async lire() {
+    const lignes = await apj.tout('article.CategorieArticle', { ordre: 'nom' });
+    this.categories.set(lignes);
+  }
+
+  // NOUVEAU : le bouton Modifier d'une ligne recopie la ligne dans les champs
+  modifier(c: Ligne) {
+    this.id.set(c.id);
+    this.nom.set(c.nom);
+    this.description.set(c.description);
+  }
+
+  async enregistrer() {
+    const acte = this.id() ? 'update' : 'insert'; // NOUVEAU : id rempli = modifier, id vide = ajouter
+    const valeurs = { id: this.id(), nom: this.nom(), description: this.description() }; // CHANGÉ : avec id
+    await apj.crud(acte, 'article.CategorieArticle', valeurs); // CHANGÉ : acte à la place de 'insert'
+    this.vider();
+    this.lire();
+  }
+
+  vider() {
+    this.id.set(''); // NOUVEAU
+    this.nom.set('');
+    this.description.set('');
+  }
+}
+```
+
+**On remplace** `mes-categories.html` :
+
+```html
+<section class="content-header">
+  <h1>Mes catégories</h1>
+</section>
+
+<section class="content">
+  <form class="form-inline" (ngSubmit)="enregistrer()">
+    <input name="nom" class="form-control" placeholder="Nom" [(ngModel)]="nom" />
+    <input name="description" class="form-control" placeholder="Description" [(ngModel)]="description" />
+    <button type="submit" class="btn btn-primary">Enregistrer</button>
+    <!-- NOUVEAU : visible seulement pendant une modification -->
+    @if (id()) {
+      <button type="button" class="btn btn-default" (click)="vider()">Annuler</button>
+    }
+  </form>
+
+  <table class="table table-striped table-bordered">
+    <thead>
+      <tr>
+        <th>Nom</th>
+        <th>Description</th>
+        <!-- NOUVEAU : une colonne pour les boutons -->
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (c of categories(); track c.id) {
+        <tr>
+          <td>{{ c.nom }}</td>
+          <td>{{ c.description }}</td>
+          <!-- NOUVEAU : le bouton de la ligne -->
+          <td>
+            <button type="button" class="btn btn-default" (click)="modifier(c)">Modifier</button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
+```
+
+**Voici comment ça se lie** : c'est la boîte `id` qui décide.
+
+```
+ clic sur Modifier        (click)="modifier(c)"      c = la ligne où on a cliqué
+                                  │
+                                  ▼
+ modifier(c)              id = 'CAR000012'   nom = 'Essai'   description = ''      les champs se remplissent
+                                  │
+                                  ▼
+ clic sur Enregistrer     id est rempli ?   oui → 'update' : cette ligne est modifiée
+                                            non → 'insert' : une ligne est ajoutée
+```
+
+`this.id() ? 'update' : 'insert'` se lit : « si `id` est rempli, `'update'`, sinon `'insert'` ».
+
+**On essaie** : `npm run build`, F5. Cliquez sur « Modifier » dans la ligne « Essai », changez le nom, puis Enregistrer. « Annuler » vide les champs sans rien enregistrer.
+
+## Étape 4. Supprimer
+
+Il reste une méthode et un bouton. Voici aussi le **code complet** de la page. `mes-categories.ts` :
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Ligne, apj } from '../../apj';
+
+@Component({
+  imports: [FormsModule],
+  templateUrl: './mes-categories.html',
+  host: { class: 'content-wrapper' },
+})
+export class MesCategories {
+  // les boîtes : ce qui change à l'écran
+  categories = signal<Ligne[]>([]);
+  id = signal(''); // vide = on ajoute, rempli = on modifie
+  nom = signal('');
+  description = signal('');
+
+  // à l'ouverture de la page
+  ngOnInit() {
+    this.lire();
+  }
+
+  // lister
+  async lire() {
+    const lignes = await apj.tout('article.CategorieArticle', { ordre: 'nom' });
+    this.categories.set(lignes);
+  }
+
+  // ajouter ou modifier
+  async enregistrer() {
+    const acte = this.id() ? 'update' : 'insert';
+    const valeurs = { id: this.id(), nom: this.nom(), description: this.description() };
+    await apj.crud(acte, 'article.CategorieArticle', valeurs);
+    this.vider();
+    this.lire();
+  }
+
+  // recopier une ligne dans les champs
+  modifier(c: Ligne) {
+    this.id.set(c.id);
+    this.nom.set(c.nom);
+    this.description.set(c.description);
+  }
+
+  // NOUVEAU : supprimer une ligne
+  async supprimer(c: Ligne) {
+    if (!confirm('Supprimer ' + c.nom + ' ?')) return; // « Annuler » : on s'arrête là
+    await apj.crud('delete', 'article.CategorieArticle', { id: c.id });
+    this.vider();
+    this.lire();
+  }
+
+  // vider les champs
+  vider() {
+    this.id.set('');
+    this.nom.set('');
+    this.description.set('');
+  }
+}
+```
+
+`mes-categories.html` :
+
+```html
+<section class="content-header">
+  <h1>Mes catégories</h1>
+</section>
+
+<section class="content">
+  <form class="form-inline" (ngSubmit)="enregistrer()">
+    <input name="nom" class="form-control" placeholder="Nom" [(ngModel)]="nom" />
+    <input name="description" class="form-control" placeholder="Description" [(ngModel)]="description" />
+    <button type="submit" class="btn btn-primary">Enregistrer</button>
+    @if (id()) {
+      <button type="button" class="btn btn-default" (click)="vider()">Annuler</button>
+    }
+  </form>
+
+  <table class="table table-striped table-bordered">
+    <thead>
+      <tr>
+        <th>Nom</th>
+        <th>Description</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (c of categories(); track c.id) {
+        <tr>
+          <td>{{ c.nom }}</td>
+          <td>{{ c.description }}</td>
+          <td>
+            <button type="button" class="btn btn-default" (click)="modifier(c)">Modifier</button>
+            <!-- NOUVEAU -->
+            <button type="button" class="btn btn-danger" (click)="supprimer(c)">Supprimer</button>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
+```
+
+**On essaie** : `npm run build`, F5. Supprimez votre ligne « Essai » : le navigateur demande de confirmer, puis la ligne disparaît.
+
+Une catégorie qui contient des articles ne se supprime pas : le C# refuse (`controlerDelete`), et la page affiche son message.
+
+## À retenir : où va chaque chose
+
+```
+ Je veux      dans le .ts                                      dans le .html
+ ──────────   ──────────────────────────────────────────────   ────────────────────────────────────────────
+ lister       categories = signal<Ligne[]>([]);                @for (c of categories(); track c.id) { ... }
+              lire()          → apj.tout(classe)               {{ c.nom }}
+
+ ajouter      nom = signal('');                                <input name="nom" [(ngModel)]="nom" />
+              enregistrer()   → apj.crud('insert', ...)        <form (ngSubmit)="enregistrer()">
+
+ modifier     id = signal('');                                 <button (click)="modifier(c)">
+              enregistrer()   → apj.crud('update', ...)
+
+ supprimer    supprimer(c)    → apj.crud('delete', ...)        <button (click)="supprimer(c)">
+```
+
+C'est toujours pareil : une **boîte** pour ce qui change à l'écran, une **méthode** pour chaque action, et le `.html` les appelle par leur nom.
+
+## La même page pour une autre table
+
+Pour lister autre chose, on change la classe et les colonnes. Exemple avec les communes, à partir de l'étape 1.
+
+Dans le `.ts`, la classe :
+
+```ts
+    const lignes = await apj.tout('commune.CommuneLib', { ordre: 'nom' });
+```
+
+Dans le `.html`, les titres, puis les colonnes :
+
+```html
+        <th>Commune</th>
+        <th>District</th>
+        <th>Fokontany</th>
+```
+
+```html
+          <td>{{ c.nom }}</td>
+          <td>{{ c.district }}</td>
+          <td>{{ c.nb_fokontany }}</td>
+```
+
+Des classes prêtes à lister :
+
+```
+ communes        commune.CommuneLib        nom, district, nb_fokontany
+ fokontany       fokotany.FokotanyLib      nom, nom_commune, nb_logement
+ logements       logement.LogementLib      adresse, nom_fokontany, nb_personne
+ personnes       personne.PersonneLib      nom_complet, statut, nom_commune
+ actes           acte.ActeCivilLib         numero_registre, nom_type, nom_titulaire, montant
+ articles        article.ArticleLib        code, libelle, prix_vente
+ factures        vente.FactureLib          numero, nom_client, montant_ttc
+ fournisseurs    achat.FournisseurLib      nom, telephone, montant_du
+```
+
+Dans `{ ordre: '...' }`, on met une colonne de la classe choisie. Par exemple `{ ordre: 'adresse' }` pour les logements.
+
+Deux règles pour enregistrer (`apj.crud`) :
+
+- **La classe s'écrit sans `Lib`** : `commune.Commune`. Les classes en `Lib` servent à lire : elles ajoutent les noms des autres tables.
+- **Avec `'update'`, on envoie toutes les colonnes de la table.** Une colonne oubliée est vidée dans la base.
+
+## Trouver le fichier d'une page qui existe déjà
+
+Exemple avec la page Communes, `http://localhost:5080/app/commune/commune-liste` :
+
+```
+ 1. l'adresse, après /app/                 commune/commune-liste
+ 2. on la cherche dans routes.ts (Ctrl+F)  page('commune/commune-liste', 'Communes', CommuneListe),
+ 3. en haut de routes.ts, l'import         import { ..., CommuneListe, ... } from './pages/commune/commune';
+ 4. le fichier à changer                   CommuneWeb/src/app/pages/commune/commune.ts
+```
+
+Plus rapide : dans `routes.ts`, **Ctrl+clic** sur `CommuneListe` ouvre le bon fichier.
+
+Cette page est faite avec le moteur, donc elle n'a pas de `.html`. Pour ajouter la colonne District à la liste, on ajoute `district: 'District'` dans `colonnes: { ... }` : à gauche le nom de la colonne, à droite le titre affiché.
+
+## La suite
+
+- Chercher, trier, changer de page : étapes [A4](#a4-chercher) et [A5](#a5-trier-et-changer-de-page).
+- Ouvrir la fiche d'une ligne : étape [A6](#a6-ouvrir-la-fiche-dune-ligne).
+- Une liste déroulante dans un formulaire : étape [A7](#a7-créer).
+- La même liste en quelques lignes, avec le moteur : étape [A11](#a11-la-même-liste-avec-le-moteur).
+- Mettre une page dans le menu : partie B, section [5](#5-déclarer-les-pages-et-le-menu).
+- Enlever l'exemple du projet : [Remettre le projet comme avant](#remettre-le-projet-comme-avant).
+
+---
+
+# Partie A. Écrire l'affichage Angular à la main
+
+Cette partie reprend tout plus lentement, avec les fokontany et trois pages séparées : une liste, une fiche et une saisie.
+
+Chaque étape se lit pareil : **on écrit** ce fichier, **on écrit** celui-là, **voici comment ça se lie**, puis **on essaie**.
 
 - [A0. Avant de commencer](#a0-avant-de-commencer)
 - [A1. Une première page](#a1-une-première-page)
@@ -28,8 +633,6 @@ Chaque étape de la partie A se lit pareil : **on écrit** ce fichier, **on écr
 
 ---
 
-# Partie A. Écrire l'affichage Angular à la main
-
 ## A0. Avant de commencer
 
 ### Est-ce que le moteur est déjà en Angular ?
@@ -38,13 +641,13 @@ Oui. Le moteur (dossier `CommuneWeb/src/app/apj/`) est écrit en Angular, avec l
 
 Dans cette partie, on n'utilise pas ces raccourcis : vous écrivez tout vous-même, pour comprendre. À l'étape A11, vous comparez votre code avec celui du moteur.
 
-### Une page Angular = 2 fichiers + 1 ligne
+### Une page Angular = 2 fichiers + 2 lignes
 
 | On écrit | Ce qu'on y met | Exemple |
 |---|---|---|
 | `ma-liste.ts` | les **données** et les **actions** (langage TypeScript) | `titre = 'Mes fokontany';` |
 | `ma-liste.html` | **ce qu'on voit** (langage HTML) | `<h1>{{ titre }}</h1>` |
-| une ligne dans `routes.ts` | l'**adresse** de la page | `page('apprendre/ma-liste', 'Ma liste', MaListe),` |
+| 2 lignes dans `routes.ts` : un `import` et | l'**adresse** de la page | `page('apprendre/ma-liste', 'Ma liste', MaListe),` |
 
 Ces deux fichiers forment un **composant**. Une page est un composant.
 
@@ -73,7 +676,7 @@ Ici on ne change que l'affichage, donc pas besoin de relancer `run.bat`. Si vous
 
 Dans le code, le mot `NOUVEAU` montre ce qu'on ajoute par rapport à l'étape d'avant.
 
-Créez le dossier `CommuneWeb/src/app/pages/apprendre/`. Tous les fichiers de cette partie vont dedans.
+Créez le dossier `CommuneWeb/src/app/pages/apprendre/` (déjà fait si vous avez suivi l'exemple pratique). Tous les fichiers de cette partie vont dedans.
 
 ### Les mots de TypeScript qu'on va utiliser
 
@@ -943,8 +1546,8 @@ export class MaSaisie {
   // NOUVEAU : on remplit le formulaire avec le fokontany à modifier
   async lireFokontany() {
     const resultat = await apj.objet('fokotany.Fokotany', this.id());
-    this.nom.set(resultat.objet['nom']);
-    this.id_commune.set(resultat.objet['id_commune']);
+    this.nom.set(resultat.objet.nom);
+    this.id_commune.set(resultat.objet.id_commune);
   }
 
   async enregistrer() {
@@ -1466,7 +2069,7 @@ Corrigez toujours la **première** erreur : les suivantes viennent souvent d'ell
 1. Dans `ma-liste`, ajoutez une colonne « Logements » (champ `nb_logement`), avec le tri.
 2. Ajoutez une deuxième recherche : la commune contient... (`crit_nom_commune`).
 3. Dans `ma-fiche`, ajoutez un lien vers la vraie fiche de la commune (`/commune/commune-fiche`, avec `id` = `f.id_commune`).
-4. Refaites la liste, la fiche et la saisie pour les catégories d'articles : classe `article.CategorieArticle` (pour lire et pour enregistrer), champs `nom` et `description`.
+4. Refaites l'exemple pratique (les catégories d'articles, `article.CategorieArticle`) avec trois pages séparées : une liste, une fiche et une saisie.
 5. Passez à la partie B : un module complet, avec sa table et sa classe C#.
 
 ### Remettre le projet comme avant
