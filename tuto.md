@@ -1,12 +1,1489 @@
-# Tutoriel : ajouter un module à la Gestion de commune
+# Tutoriel de la Gestion de commune
 
-Ce guide montre, pas à pas, comment ajouter une fonctionnalité complète : la table dans la base, la classe métier en C#, puis l'affichage en Angular (liste avec filtres, saisie, modification, suppression, fiche, page personnalisée, menu).
+Ce guide a deux parties :
+
+| Partie | Vous apprenez à | Ce qu'il faut avant |
+|---|---|---|
+| **A. Écrire l'affichage Angular à la main** (étapes A0 à A13) | lister, chercher, trier, ouvrir une fiche, créer, modifier, supprimer, avec votre propre code | rien : on prend les fokontany, qui existent déjà dans la base et en C# |
+| **B. Ajouter un module complet** (sections 0 à 8) | créer une table, sa classe C#, puis ses pages avec les raccourcis du moteur | avoir fait la partie A |
+
+Chaque étape de la partie A se lit pareil : **on écrit** ce fichier, **on écrit** celui-là, **voici comment ça se lie**, puis **on essaie**.
+
+**Partie A, étape par étape**
+
+- [A0. Avant de commencer](#a0-avant-de-commencer)
+- [A1. Une première page](#a1-une-première-page)
+- [A2. Afficher un tableau](#a2-afficher-un-tableau)
+- [A3. Lire les vraies données](#a3-lire-les-vraies-données)
+- [A4. Chercher](#a4-chercher)
+- [A5. Trier et changer de page](#a5-trier-et-changer-de-page)
+- [A6. Ouvrir la fiche d'une ligne](#a6-ouvrir-la-fiche-dune-ligne)
+- [A7. Créer](#a7-créer)
+- [A8. Modifier](#a8-modifier)
+- [A9. Supprimer](#a9-supprimer)
+- [A10. Un composant dans une page](#a10-un-composant-dans-une-page)
+- [A11. La même liste avec le moteur](#a11-la-même-liste-avec-le-moteur)
+- [A12. Créer une application Angular de zéro](#a12-créer-une-application-angular-de-zéro)
+- [A13. Aide-mémoire, erreurs et exercices](#a13-aide-mémoire-erreurs-et-exercices)
+
+---
+
+# Partie A. Écrire l'affichage Angular à la main
+
+## A0. Avant de commencer
+
+### Est-ce que le moteur est déjà en Angular ?
+
+Oui. Le moteur (dossier `CommuneWeb/src/app/apj/`) est écrit en Angular, avec les mêmes outils que ceux que vous allez apprendre ici. Quand une page du projet écrit `pageListe({ ... })`, c'est un composant Angular du moteur qui lit cette description et affiche la liste.
+
+Dans cette partie, on n'utilise pas ces raccourcis : vous écrivez tout vous-même, pour comprendre. À l'étape A11, vous comparez votre code avec celui du moteur.
+
+### Une page Angular = 2 fichiers + 1 ligne
+
+| On écrit | Ce qu'on y met | Exemple |
+|---|---|---|
+| `ma-liste.ts` | les **données** et les **actions** (langage TypeScript) | `titre = 'Mes fokontany';` |
+| `ma-liste.html` | **ce qu'on voit** (langage HTML) | `<h1>{{ titre }}</h1>` |
+| une ligne dans `routes.ts` | l'**adresse** de la page | `page('apprendre/ma-liste', 'Ma liste', MaListe),` |
+
+Ces deux fichiers forment un **composant**. Une page est un composant.
+
+### Ce qu'on va construire
+
+```
+  ma-liste                    ma-fiche                        ma-saisie
+  ┌──────────────────┐        ┌──────────────────────┐        ┌──────────────────┐
+  │ Le nom contient… │  clic  │ Fokontany Alasora    │Modifier│ Nom     [      ] │
+  │ Alasora       ───┼───────►│ Commune : …          ├───────►│ Commune [    ▼ ] │
+  │ Ambohidratrimo…  │        │ Supprimer            │        │ Enregistrer      │
+  │ Page 1 sur 2     │        │ ┌──────────────────┐ │        └──────────────────┘
+  │ Nouveau fokontany│        │ │ mes-logements    │ │                 ▲
+  └────────┬─────────┘        │ └──────────────────┘ │                 │
+           │                  └──────────────────────┘                 │
+           └───────────────────────────────────────────────────────────┘
+```
+
+### Comment travailler
+
+1. Terminal 1 : lancez `run.bat` et laissez-le tourner. Connectez-vous dans le navigateur.
+2. Terminal 2 : `cd CommuneWeb`.
+3. Après chaque modification, dans le terminal 2 : `npm run build` (10 à 25 secondes), puis **F5** dans le navigateur.
+
+Ici on ne change que l'affichage, donc pas besoin de relancer `run.bat`. Si vous avez fait une faute, `npm run build` donne le fichier et la ligne (les erreurs fréquentes sont en A13).
+
+Dans le code, le mot `NOUVEAU` montre ce qu'on ajoute par rapport à l'étape d'avant.
+
+Créez le dossier `CommuneWeb/src/app/pages/apprendre/`. Tous les fichiers de cette partie vont dedans.
+
+### Les mots de TypeScript qu'on va utiliser
+
+| On écrit | Cela veut dire |
+|---|---|
+| `import { apj } from '../../apj';` | je prends `apj`, qui est écrit dans un autre fichier |
+| `export class MaListe { ... }` | je crée `MaListe`, et les autres fichiers peuvent l'importer |
+| `titre = 'Mes fokontany';` | une propriété : une donnée de la page |
+| `lire() { ... }` | une méthode : une action de la page |
+| `this.titre` | dans une méthode : la propriété `titre` de cette page (dans le `.html`, on écrit seulement `titre`) |
+| `{ id: 'F1', nom: 'Analakely' }` | un objet : des noms et leurs valeurs |
+| `[a, b, c]` | un tableau : une liste de valeurs |
+| `async` et `await` | attendre la réponse du serveur, puis continuer |
+
+---
+
+## A1. Une première page
+
+**But** : afficher un titre à une nouvelle adresse.
+
+**1. On écrit** `pages/apprendre/ma-liste.ts` :
+
+```ts
+import { Component } from '@angular/core';
+
+@Component({
+  templateUrl: './ma-liste.html',
+  host: { class: 'content-wrapper' },
+})
+export class MaListe {
+  titre = 'Mes fokontany';
+}
+```
+
+**2. On écrit** `pages/apprendre/ma-liste.html` :
+
+```html
+<section class="content-header">
+  <h1>{{ titre }}</h1>
+  <p>Ma première page Angular.</p>
+</section>
+```
+
+**3. On écrit** deux lignes dans `src/app/routes.ts` : la première en haut, avec les autres `import` ; la deuxième à la fin de la liste `PAGES`, juste avant `];`.
+
+```ts
+import { MaListe } from './pages/apprendre/ma-liste';
+```
+
+```ts
+  page('apprendre/ma-liste', 'Ma liste', MaListe),
+```
+
+**Voici comment ça se lie** :
+
+```
+ navigateur     http://localhost:5080/app/apprendre/ma-liste
+                                              │ même adresse
+                                              ▼
+ routes.ts      page('apprendre/ma-liste', 'Ma liste', MaListe)
+                                                          │ même nom (grâce à l'import)
+                                                          ▼
+ ma-liste.ts    export class MaListe {  titre = 'Mes fokontany';  }
+                templateUrl: './ma-liste.html'      │
+                                    │               │ même nom
+                                    ▼               ▼
+ ma-liste.html                 <h1>            {{ titre }}            </h1>
+```
+
+| Dans `ma-liste.ts` | Rôle |
+|---|---|
+| `@Component({ ... })` | dit à Angular : « la classe juste en dessous est un composant » |
+| `templateUrl: './ma-liste.html'` | le fichier `.html` de ce composant |
+| `host: { class: 'content-wrapper' }` | classe CSS du gabarit : la page se place à côté du menu |
+
+**On essaie** : `npm run build`, puis ouvrez `http://localhost:5080/app/apprendre/ma-liste`. Vous voyez le titre. Changez le texte de `titre` dans le `.ts`, recompilez, F5 : l'écran suit.
+
+Cette page n'est pas dans le menu : on l'ouvre en tapant son adresse. Ajouter une page au menu, c'est dans la partie B (section 5).
+
+---
+
+## A2. Afficher un tableau
+
+**But** : afficher plusieurs lignes. Pour commencer, elles sont écrites dans le code.
+
+**1. On écrit** `ma-liste.ts` (on ajoute `lignes`) :
+
+```ts
+import { Component } from '@angular/core';
+
+@Component({
+  templateUrl: './ma-liste.html',
+  host: { class: 'content-wrapper' },
+})
+export class MaListe {
+  titre = 'Mes fokontany';
+
+  lignes = [
+    { id: 'F1', nom: 'Analakely', nom_commune: 'Antananarivo' },
+    { id: 'F2', nom: 'Isoraka', nom_commune: 'Antananarivo' },
+    { id: 'F3', nom: 'Mahitsy', nom_commune: 'Ambohidratrimo' },
+  ];
+}
+```
+
+**2. On écrit** `ma-liste.html` :
+
+```html
+<section class="content-header">
+  <h1>{{ titre }}</h1>
+</section>
+
+<section class="content">
+  <table class="table table-striped table-bordered">
+    <thead>
+      <tr>
+        <th>Id</th>
+        <th>Fokontany</th>
+        <th>Commune</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (l of lignes; track l.id) {
+        <tr>
+          <td>{{ l.id }}</td>
+          <td>{{ l.nom }}</td>
+          <td>{{ l.nom_commune }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="3">Aucun fokontany</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
+```
+
+**Voici comment ça se lie** :
+
+```
+ ma-liste.ts      lignes = [ { id: 'F1', nom: 'Analakely', nom_commune: 'Antananarivo' }, ... ]
+                     │                     │
+                     │ même nom            │ même nom
+                     ▼                     ▼
+ ma-liste.html    @for (l of lignes; track l.id) {  <td>{{ l.nom }}</td>  }
+                       │                                   ▲
+                       └──── l = une ligne à la fois ──────┘
+```
+
+- `@for (l of lignes; track l.id) { ... }` : répète le contenu pour chaque ligne. La ligne en cours s'appelle `l`.
+- `track l.id` : ce qui distingue une ligne d'une autre. C'est obligatoire.
+- `@empty { ... }` : ce qu'on affiche s'il n'y a aucune ligne.
+
+**On essaie** : `npm run build`, F5. Vous voyez trois lignes. Ajoutez une quatrième ligne dans le `.ts` : elle s'affiche sans toucher au `.html`.
+
+---
+
+## A3. Lire les vraies données
+
+**But** : remplacer les lignes inventées par celles de la base.
+
+### Avec `fetch`, pour comprendre
+
+**1. On écrit** `ma-liste.ts` :
+
+```ts
+import { Component, signal } from '@angular/core';
+
+@Component({
+  templateUrl: './ma-liste.html',
+  host: { class: 'content-wrapper' },
+})
+export class MaListe {
+  titre = 'Mes fokontany';
+
+  lignes = signal<any[]>([]); // une boîte, vide au départ
+
+  // Angular appelle ngOnInit tout seul, quand la page s'ouvre
+  ngOnInit() {
+    this.lire();
+  }
+
+  async lire() {
+    // 1. on demande les lignes au serveur C#, et on attend sa réponse
+    const reponse = await fetch('/api/rechercher?classe=fokotany.FokotanyLib', {
+      headers: { 'X-Requested-With': 'XMLHttpRequest' },
+    });
+
+    // 2. la réponse est du texte JSON : on en fait un objet
+    const resultat = await reponse.json();
+
+    // 3. on met les lignes dans la boîte : l'écran se met à jour
+    this.lignes.set(resultat.lignes);
+  }
+}
+```
+
+**2. On change** une ligne dans `ma-liste.html` : on ajoute des parenthèses après `lignes`.
+
+```html
+      @for (l of lignes(); track l.id) {
+```
+
+**Voici comment ça se lie**, de l'écran jusqu'à la base, et retour :
+
+```
+ ma-liste.ts     fetch('/api/rechercher?classe=fokotany.FokotanyLib')
+                          │                         │
+                          ▼                         ▼
+ serveur C#      Web/Api/DonneesApi.cs ───► Metier/fokotany/FokotanyLib.cs ───► vue FOKONTANY_LIB (Oracle)
+                          │
+                          │ réponse JSON
+                          ▼
+                 { "lignes": [ { "nom": "Alasora", "nom_commune": "Antananarivo Renivohitra" }, ... ] }
+                          │
+                          ▼
+ ma-liste.ts     this.lignes.set(resultat.lignes)
+                          │
+                          ▼
+ ma-liste.html   @for (l of lignes(); ...)  {{ l.nom_commune }}
+```
+
+**Le même nom doit se retrouver partout.** C'est ce qui relie la base à l'écran :
+
+| Où | On écrit |
+|---|---|
+| vue Oracle `FOKONTANY_LIB` | colonne `NOM_COMMUNE` |
+| classe C# `FokotanyLib.cs` | `private string nom_commune;` avec `getNom_commune()` et `setNom_commune(...)` |
+| réponse JSON | `"nom_commune": "..."` |
+| `ma-liste.html` | `{{ l.nom_commune }}` |
+
+Pour voir la réponse du serveur : dans le navigateur, **F12**, onglet **Réseau** (Network), cliquez sur `rechercher`.
+
+> La classe s'appelle bien `fokotany.Fokotany` dans ce projet (sans le premier « n »). Le nom à écrire est toujours `dossier.Classe`, comme dans `CommuneApp/Metier/`.
+
+**Le signal** : une boîte que l'écran surveille.
+
+| On écrit | Effet |
+|---|---|
+| `lignes = signal<any[]>([])` | crée la boîte, avec un tableau vide dedans |
+| `lignes()` dans le `.html`, `this.lignes()` dans le `.ts` | lit ce qu'il y a dans la boîte |
+| `this.lignes.set(...)` | change le contenu : l'écran se met à jour tout seul |
+
+**Règle simple : ce qui change à l'écran se met dans un signal.** Une valeur fixe, comme `titre`, n'en a pas besoin.
+
+### Avec `apj`, plus court
+
+Écrire `fetch`, l'en-tête et la lecture du JSON dans chaque page serait long. Le projet l'a fait une seule fois, dans `src/app/apj/api.ts`. Il suffit d'importer `apj`.
+
+**3. On écrit** `ma-liste.ts`, version courte (le `.html` ne change pas) :
+
+```ts
+import { Component, signal } from '@angular/core';
+import { Ligne, apj } from '../../apj';
+
+@Component({
+  templateUrl: './ma-liste.html',
+  host: { class: 'content-wrapper' },
+})
+export class MaListe {
+  titre = 'Mes fokontany';
+
+  lignes = signal<Ligne[]>([]);
+
+  ngOnInit() {
+    this.lire();
+  }
+
+  async lire() {
+    const resultat = await apj.rechercher('fokotany.FokotanyLib');
+    this.lignes.set(resultat.lignes);
+  }
+}
+```
+
+| Avec `fetch` | Avec `apj` |
+|---|---|
+| `fetch('/api/rechercher?classe=fokotany.FokotanyLib', { headers: ... })` puis `reponse.json()` | `apj.rechercher('fokotany.FokotanyLib')` |
+| `any` : n'importe quoi | `Ligne` : une ligne lue dans la base |
+| une erreur du serveur passe inaperçue | le message d'erreur s'affiche dans une alerte |
+
+`'../../apj'` est un chemin qui part du fichier où on l'écrit : `..` remonte d'un dossier. Depuis `pages/apprendre/`, on remonte deux fois jusqu'à `src/app/`, puis on entre dans `apj/`.
+
+À partir de maintenant, on utilise `apj`.
+
+### Où est le code du web service ?
+
+Le web service, c'est le code C# qui reçoit les adresses `/api/...` et répond en JSON. Il est déjà écrit, dans `CommuneApp/Web/Api/` :
+
+| On demande | Dans la page (`.ts`) | Le fichier C# qui répond |
+|---|---|---|
+| des lignes | `apj.rechercher(...)`, `apj.tout(...)` | `DonneesApi.cs`, classe `RechercheServlet` (`/api/rechercher`) |
+| un seul objet | `apj.objet(...)` | `DonneesApi.cs`, classe `ObjetServlet` (`/api/objet`) |
+| les choix d'une liste déroulante | `apj.liste(...)` | `DonneesApi.cs`, classe `ListeServlet` (`/api/liste`) |
+| créer, modifier, supprimer | `apj.crud(...)` | `DonneesApi.cs`, classe `CrudServlet` (`/api/crud`) |
+| une méthode de votre classe | `apj.appeler(...)`, `apj.executer(...)` | `MethodeApi.cs` (`/api/methode`) |
+
+**Voici comment ça se lie** : c'est l'adresse qui relie les deux côtés. Le code est raccourci.
+
+```ts
+// CommuneWeb/src/app/apj/api.ts : le côté Angular envoie la demande
+rechercher(classe, params) {
+  return get('/api/rechercher', { classe, ...params });
+}
+```
+
+```csharp
+// CommuneApp/Web/Api/DonneesApi.cs : le côté C# répond à la même adresse
+[WebServlet(name = "ApiRechercher", urlPatterns = new[] { "/api/rechercher" })]
+public class RechercheServlet : ApiServlet
+{
+    protected override object lire(HttpServletRequest req, UserEJB u)       // lire = demande GET
+    {
+        ClassMAPTable e = ApjJson.instancier(req.getParameter("classe"));   // "fokotany.FokotanyLib" -> new FokotanyLib()
+        ...                                                                 // le framework lit la vue FOKONTANY_LIB
+        r.put("lignes", ApjJson.lignes(res, cols));                         // les objets C# deviennent du JSON
+        return r;
+    }
+}
+```
+
+Vous n'avez rien à y écrire : ces servlets marchent avec toutes les classes de `Metier/`. Le détail est dans la partie B, section 3.
+
+**On essaie** : `npm run build`, F5. Vous voyez les vrais fokontany de la base.
+
+---
+
+## A4. Chercher
+
+**But** : un champ de saisie et un bouton « Chercher ».
+
+**1. On écrit** `ma-liste.ts` :
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms'; // NOUVEAU
+import { Ligne, apj } from '../../apj';
+
+@Component({
+  imports: [FormsModule], // NOUVEAU : permet d'écrire [(ngModel)] dans le .html
+  templateUrl: './ma-liste.html',
+  host: { class: 'content-wrapper' },
+})
+export class MaListe {
+  titre = 'Mes fokontany';
+
+  nom = signal(''); // NOUVEAU : ce que l'utilisateur tape
+  lignes = signal<Ligne[]>([]);
+
+  ngOnInit() {
+    this.lire();
+  }
+
+  async lire() {
+    const resultat = await apj.rechercher('fokotany.FokotanyLib', {
+      crit_nom: this.nom(), // NOUVEAU : le nom contient...
+    });
+    this.lignes.set(resultat.lignes);
+  }
+}
+```
+
+**2. On écrit** `ma-liste.html` :
+
+```html
+<section class="content-header">
+  <h1>{{ titre }}</h1>
+</section>
+
+<section class="content">
+  <!-- NOUVEAU : le formulaire de recherche -->
+  <form class="form-inline" (ngSubmit)="lire()">
+    <label for="nom">Le nom contient</label>
+    <input id="nom" name="nom" class="form-control" [(ngModel)]="nom" />
+    <button type="submit" class="btn btn-primary">Chercher</button>
+  </form>
+
+  <table class="table table-striped table-bordered">
+    <thead>
+      <tr>
+        <th>Id</th>
+        <th>Fokontany</th>
+        <th>Commune</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (l of lignes(); track l.id) {
+        <tr>
+          <td>{{ l.id }}</td>
+          <td>{{ l.nom }}</td>
+          <td>{{ l.nom_commune }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="3">Aucun fokontany</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</section>
+```
+
+**Voici comment ça se lie** :
+
+```
+ ma-liste.html   <input [(ngModel)]="nom" />               <form (ngSubmit)="lire()">
+                             │                                          │
+                             │ ce qu'on tape va dans la boîte           │ clic sur Chercher, ou touche Entrée
+                             ▼                                          ▼
+ ma-liste.ts       nom = signal('')  ───────────────►  lire() : apj.rechercher(..., { crit_nom: this.nom() })
+                                                                                         │
+                                                                                         ▼
+ serveur                                                       crit_ + nom  =  la colonne NOM contient ce texte
+```
+
+| Écriture dans le `.html` | Sens |
+|---|---|
+| `[(ngModel)]="nom"` | relie le champ à la boîte `nom`, dans les deux sens |
+| `(ngSubmit)="lire()"` | **( )** = quand il se passe quelque chose, lance cette action |
+| `name="nom"` | obligatoire pour un champ placé dans un `<form>` |
+| `imports: [FormsModule]` (dans le `.ts`) | sans lui, Angular ne connaît pas `[(ngModel)]` |
+
+Le début du paramètre dit au serveur comment comparer :
+
+| Paramètre | Sens |
+|---|---|
+| `crit_nom: 'ana'` | le nom **contient** « ana » |
+| `eq_id_commune: 'COM000010'` | la commune est **égale** à celle-ci |
+| `min_...`, `max_...` | entre deux valeurs (dates ou nombres) |
+
+La liste complète est dans la partie B, section 3.
+
+**On essaie** : `npm run build`, F5. Tapez `ana` puis Entrée : il ne reste que les noms qui contiennent « ana ». Tapez `zzz` : vous voyez « Aucun fokontany » (le `@empty` de l'étape A2).
+
+---
+
+## A5. Trier et changer de page
+
+**But** : cliquer sur un titre de colonne pour trier, et passer d'une page à l'autre.
+
+**1. On écrit** `ma-liste.ts` :
+
+```ts
+import { Component, computed, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Ligne, apj } from '../../apj';
+
+@Component({
+  imports: [FormsModule],
+  templateUrl: './ma-liste.html',
+  host: { class: 'content-wrapper' },
+})
+export class MaListe {
+  titre = 'Mes fokontany';
+
+  nom = signal('');
+  lignes = signal<Ligne[]>([]);
+
+  // NOUVEAU : le tri et les pages
+  parPage = 3; // petit exprès, pour voir plusieurs pages
+  tri = signal('nom asc');
+  page = signal(1);
+  total = signal(0);
+  nbPages = computed(() => Math.max(1, Math.ceil(this.total() / this.parPage)));
+
+  ngOnInit() {
+    this.lire();
+  }
+
+  async lire() {
+    const resultat = await apj.rechercher('fokotany.FokotanyLib', {
+      crit_nom: this.nom(),
+      ordre: this.tri(), // NOUVEAU
+      page: this.page(), // NOUVEAU
+      npp: this.parPage, // NOUVEAU : nombre de lignes par page
+    });
+    this.lignes.set(resultat.lignes);
+    this.total.set(resultat.total); // NOUVEAU
+  }
+
+  // NOUVEAU : une nouvelle recherche recommence à la page 1
+  chercher() {
+    this.page.set(1);
+    this.lire();
+  }
+
+  // NOUVEAU : premier clic = croissant, deuxième clic = décroissant
+  trier(colonne: string) {
+    if (this.tri() === colonne + ' asc') {
+      this.tri.set(colonne + ' desc');
+    } else {
+      this.tri.set(colonne + ' asc');
+    }
+    this.chercher();
+  }
+
+  // NOUVEAU
+  allerPage(numero: number) {
+    this.page.set(numero);
+    this.lire();
+  }
+}
+```
+
+**2. On écrit** `ma-liste.html` :
+
+```html
+<section class="content-header">
+  <h1>{{ titre }}</h1>
+</section>
+
+<section class="content">
+  <form class="form-inline" (ngSubmit)="chercher()">
+    <label for="nom">Le nom contient</label>
+    <input id="nom" name="nom" class="form-control" [(ngModel)]="nom" />
+    <button type="submit" class="btn btn-primary">Chercher</button>
+  </form>
+
+  <table class="table table-striped table-bordered">
+    <thead>
+      <!-- NOUVEAU : un clic sur un titre trie la colonne -->
+      <tr style="cursor: pointer">
+        <th (click)="trier('id')">Id</th>
+        <th (click)="trier('nom')">Fokontany</th>
+        <th (click)="trier('nom_commune')">Commune</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (l of lignes(); track l.id) {
+        <tr>
+          <td>{{ l.id }}</td>
+          <td>{{ l.nom }}</td>
+          <td>{{ l.nom_commune }}</td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="3">Aucun fokontany</td>
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  <!-- NOUVEAU : les pages -->
+  <p>
+    <button type="button" class="btn btn-default" [disabled]="page() === 1" (click)="allerPage(page() - 1)">Précédent</button>
+    Page {{ page() }} sur {{ nbPages() }} ({{ total() }} fokontany)
+    <button type="button" class="btn btn-default" [disabled]="page() === nbPages()" (click)="allerPage(page() + 1)">Suivant</button>
+  </p>
+</section>
+```
+
+**Voici comment ça se lie** :
+
+```
+ ma-liste.html   <th (click)="trier('nom_commune')">          <button (click)="allerPage(page() + 1)">
+                                 │                                               │
+                                 ▼                                               ▼
+ ma-liste.ts     tri.set('nom_commune asc')                                 page.set(2)
+                                 │                                               │
+                                 └────────────────►  lire()  ◄───────────────────┘
+                                                       │
+                          crit_nom, ordre, page, npp   │
+                                                       ▼
+ serveur                                  { "lignes": [ 3 lignes ], "total": 6 }
+                                                       │
+ ma-liste.ts                    lignes.set(...)  ◄─────┴─────►  total.set(6)
+                                       │                             │
+                                       ▼                             ▼
+ ma-liste.html                    le tableau          nbPages() = 6 / 3 = 2 : « Page 1 sur 2 »
+```
+
+- `(click)="trier('nom')"` : appelle la méthode avec une valeur.
+- `[disabled]="page() === 1"` : **[ ]** = donne une valeur calculée à un attribut. Ici, le bouton est grisé sur la première page.
+- `computed(() => ...)` : une valeur calculée. Quand `total` change, `nbPages` change aussi, tout seul.
+- Toutes les actions finissent par `lire()` : on change une boîte, puis on relit.
+
+**On essaie** : `npm run build`, F5. Cliquez sur « Commune » une fois, puis une deuxième fois. Cliquez sur « Suivant ».
+
+---
+
+## A6. Ouvrir la fiche d'une ligne
+
+**But** : cliquer sur un nom pour ouvrir une deuxième page, qui affiche ce fokontany.
+
+**1. On écrit** `pages/apprendre/ma-fiche.ts` :
+
+```ts
+import { Component, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Ligne, apj } from '../../apj';
+
+@Component({
+  imports: [RouterLink],
+  templateUrl: './ma-fiche.html',
+  host: { class: 'content-wrapper' },
+})
+export class MaFiche {
+  id = input<string>(); // reçoit ?id=... de l'adresse
+
+  fokontany = signal<Ligne | null>(null); // rien au départ
+
+  ngOnInit() {
+    this.lire();
+  }
+
+  async lire() {
+    const resultat = await apj.objet('fokotany.FokotanyLib', this.id());
+    this.fokontany.set(resultat.objet);
+  }
+}
+```
+
+**2. On écrit** `pages/apprendre/ma-fiche.html` :
+
+```html
+@if (fokontany(); as f) {
+  <section class="content-header">
+    <h1>Fokontany {{ f.nom }}</h1>
+  </section>
+
+  <section class="content">
+    <table class="table table-bordered">
+      <tbody>
+        <tr>
+          <th>Id</th>
+          <td>{{ f.id }}</td>
+        </tr>
+        <tr>
+          <th>Nom</th>
+          <td>{{ f.nom }}</td>
+        </tr>
+        <tr>
+          <th>Commune</th>
+          <td>{{ f.nom_commune }}</td>
+        </tr>
+        <tr>
+          <th>Nombre de logements</th>
+          <td>{{ f.nb_logement }}</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <a routerLink="/apprendre/ma-liste" class="btn btn-default">Retour à la liste</a>
+  </section>
+} @else {
+  <p>Lecture en cours...</p>
+}
+```
+
+**3. On écrit** la route dans `routes.ts` (comme à l'étape A1) :
+
+```ts
+import { MaFiche } from './pages/apprendre/ma-fiche';
+```
+
+```ts
+  page('apprendre/ma-fiche', 'Ma fiche', MaFiche),
+```
+
+**4. On ajoute le lien dans la liste.** Dans `ma-liste.ts`, un `import` en plus, et `RouterLink` dans `imports` :
+
+```ts
+import { RouterLink } from '@angular/router'; // NOUVEAU
+```
+
+```ts
+  imports: [FormsModule, RouterLink], // NOUVEAU : RouterLink
+```
+
+Dans `ma-liste.html`, remplacez `<td>{{ l.nom }}</td>` par :
+
+```html
+          <!-- NOUVEAU : le nom ouvre la fiche -->
+          <td>
+            <a routerLink="/apprendre/ma-fiche" [queryParams]="{ id: l.id }">{{ l.nom }}</a>
+          </td>
+```
+
+**Voici comment ça se lie** :
+
+```
+ ma-liste.html   <a routerLink="/apprendre/ma-fiche"  [queryParams]="{ id: l.id }">
+                                  │                                    │
+                                  ▼                                    ▼
+ adresse            /app/apprendre/ma-fiche             ?        id=FKT000024
+                                  │                                    │
+                                  ▼                                    │ même nom : id
+ routes.ts       page('apprendre/ma-fiche', ..., MaFiche)              │
+                                                  │                    ▼
+ ma-fiche.ts                                      └──►   id = input<string>()
+                                                                       │
+                                                                       ▼
+                                          apj.objet('fokotany.FokotanyLib', this.id())
+                                                                       │ resultat.objet
+                                                                       ▼
+                                                  fokontany.set(...)   la boîte n'est plus vide
+                                                                       │
+                                                                       ▼
+ ma-fiche.html                            @if (fokontany(); as f) {  {{ f.nom }}  }
+```
+
+- `id = input<string>()` : une valeur qui **vient de l'extérieur**, ici de l'adresse. C'est l'équivalent de `request.getParameter("id")` en JSP. Elle se lit `id()`.
+- `@if (fokontany(); as f) { ... } @else { ... }` : tant que la boîte est vide (`null`), on affiche « Lecture en cours... ». Ensuite, `f` est le fokontany.
+- `routerLink` change de page sans recharger tout le site. Avec un `href` ordinaire, tout se rechargerait.
+
+**On essaie** : `npm run build`, F5 sur la liste, puis cliquez sur un nom. Regardez l'adresse : elle finit par `?id=FKT...`.
+
+---
+
+## A7. Créer
+
+**But** : un formulaire qui enregistre un nouveau fokontany.
+
+> Les données sont vraies. Créez un fokontany « Essai », vous le supprimerez à l'étape A9.
+
+**1. On écrit** `pages/apprendre/ma-saisie.ts` :
+
+```ts
+import { Component, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Option, apj, naviguer } from '../../apj';
+
+@Component({
+  imports: [FormsModule],
+  templateUrl: './ma-saisie.html',
+  host: { class: 'content-wrapper' },
+})
+export class MaSaisie {
+  // une boîte par champ du formulaire
+  nom = signal('');
+  id_commune = signal('');
+
+  // les choix de la liste déroulante
+  communes = signal<Option[]>([]);
+
+  ngOnInit() {
+    this.lireCommunes();
+  }
+
+  async lireCommunes() {
+    this.communes.set(await apj.liste('commune.Commune', 'nom'));
+  }
+
+  async enregistrer() {
+    // le nom de chaque valeur = le nom de la colonne dans la table
+    const valeurs = { nom: this.nom(), id_commune: this.id_commune() };
+    const resultat = await apj.crud('insert', 'fokotany.Fokotany', valeurs);
+
+    // le serveur répond avec l'id créé : on ouvre la fiche
+    naviguer('apprendre/ma-fiche', { id: resultat.id });
+  }
+}
+```
+
+**2. On écrit** `pages/apprendre/ma-saisie.html` :
+
+```html
+<section class="content-header">
+  <h1>Nouveau fokontany</h1>
+</section>
+
+<section class="content">
+  <form (ngSubmit)="enregistrer()">
+    <div class="form-group">
+      <label for="nom">Nom</label>
+      <input id="nom" name="nom" class="form-control" [(ngModel)]="nom" />
+    </div>
+
+    <div class="form-group">
+      <label for="id_commune">Commune</label>
+      <select id="id_commune" name="id_commune" class="form-control" [(ngModel)]="id_commune">
+        <option value="">Choisissez une commune</option>
+        @for (c of communes(); track c.valeur) {
+          <option [value]="c.valeur">{{ c.libelle }}</option>
+        }
+      </select>
+    </div>
+
+    <button type="submit" class="btn btn-primary">Enregistrer</button>
+  </form>
+</section>
+```
+
+**3. On écrit** la route dans `routes.ts` :
+
+```ts
+import { MaSaisie } from './pages/apprendre/ma-saisie';
+```
+
+```ts
+  page('apprendre/ma-saisie', 'Ma saisie', MaSaisie),
+```
+
+**4. On ajoute le bouton** dans `ma-liste.html`, sous le `<h1>` :
+
+```html
+  <!-- NOUVEAU -->
+  <a routerLink="/apprendre/ma-saisie" class="btn btn-primary">Nouveau fokontany</a>
+```
+
+**Voici comment ça se lie**, du champ jusqu'à la table :
+
+```
+ ma-saisie.html   <input [(ngModel)]="nom" />        <select [(ngModel)]="id_commune">
+                                │                                    │
+                                ▼                                    ▼
+ ma-saisie.ts           nom = signal('')              id_commune = signal('')
+                                │                                    │
+                                └─────────────────┬──────────────────┘
+                                                  │ bouton Enregistrer : (ngSubmit)="enregistrer()"
+                                                  ▼
+                  apj.crud('insert', 'fokotany.Fokotany', { nom: 'Essai', id_commune: 'COM000010' })
+                                                  │
+                                                  ▼
+ serveur C#       Fokotany.cs, méthode controler(c) : nom rempli ? commune choisie ? nom pas déjà pris ?
+                             │                                       │
+                             │ tout est bon                          │ sinon : throw new Exception("...")
+                             ▼                                       ▼
+ Oracle           INSERT dans FOKONTANY                     rien n'est enregistré,
+                             │ id créé : FKT0000..          le message s'affiche dans une alerte
+                             ▼
+ ma-saisie.ts     naviguer('apprendre/ma-fiche', { id: resultat.id })
+```
+
+- `apj.crud(acte, classe, valeurs)` : `'insert'` crée, `'update'` modifie, `'delete'` supprime.
+- On **lit** avec la vue (`FokotanyLib`, qui a le nom de la commune), on **enregistre** avec la table (`Fokotany`).
+- La liste déroulante enregistre `c.valeur` (l'identifiant de la commune) et montre `c.libelle` (son nom).
+- Les règles sont en C#, jamais dans l'affichage. Il n'y a rien à écrire pour montrer leurs messages.
+
+**On essaie** : `npm run build`, F5, « Nouveau fokontany ». Enregistrez sans nom : l'alerte dit « Le nom du fokontany est obligatoire ». Cette phrase vient de `Fokotany.cs`. Puis tapez `Essai`, choisissez une commune, enregistrez : la fiche s'ouvre.
+
+---
+
+## A8. Modifier
+
+**But** : réutiliser le même formulaire, déjà rempli.
+
+**1. On écrit** `ma-saisie.ts` :
+
+```ts
+import { Component, input, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { Option, apj, naviguer } from '../../apj';
+
+@Component({
+  imports: [FormsModule],
+  templateUrl: './ma-saisie.html',
+  host: { class: 'content-wrapper' },
+})
+export class MaSaisie {
+  id = input<string>(); // NOUVEAU : vide = création, rempli = modification
+
+  nom = signal('');
+  id_commune = signal('');
+  communes = signal<Option[]>([]);
+
+  ngOnInit() {
+    this.lireCommunes();
+    if (this.id()) this.lireFokontany(); // NOUVEAU
+  }
+
+  async lireCommunes() {
+    this.communes.set(await apj.liste('commune.Commune', 'nom'));
+  }
+
+  // NOUVEAU : on remplit le formulaire avec le fokontany à modifier
+  async lireFokontany() {
+    const resultat = await apj.objet('fokotany.Fokotany', this.id());
+    this.nom.set(resultat.objet['nom']);
+    this.id_commune.set(resultat.objet['id_commune']);
+  }
+
+  async enregistrer() {
+    const acte = this.id() ? 'update' : 'insert'; // NOUVEAU
+    const valeurs = { id: this.id(), nom: this.nom(), id_commune: this.id_commune() }; // NOUVEAU : id
+    const resultat = await apj.crud(acte, 'fokotany.Fokotany', valeurs);
+    naviguer('apprendre/ma-fiche', { id: resultat.id });
+  }
+}
+```
+
+**2. On change** le titre dans `ma-saisie.html` :
+
+```html
+  <h1>{{ id() ? 'Modifier un fokontany' : 'Nouveau fokontany' }}</h1>
+```
+
+**3. On ajoute le bouton** dans `ma-fiche.html`, sous « Retour à la liste » :
+
+```html
+    <!-- NOUVEAU -->
+    <a routerLink="/apprendre/ma-saisie" [queryParams]="{ id: f.id }" class="btn btn-primary">Modifier</a>
+```
+
+**Voici comment ça se lie** : c'est l'`id` de l'adresse qui décide.
+
+```
+ bouton « Nouveau fokontany »                     bouton « Modifier »
+            │                                              │
+            ▼                                              ▼
+ /app/apprendre/ma-saisie                         /app/apprendre/ma-saisie?id=FKT000024
+            │                                              │
+            ▼                                              ▼
+ id() est vide                                    id() = 'FKT000024'
+ le formulaire reste vide                         lireFokontany() remplit le formulaire
+            │                                              │
+            ▼                                              ▼
+ apj.crud('insert', ...) : une ligne de plus      apj.crud('update', ...) : la même ligne, changée
+```
+
+- `condition ? a : b` veut dire : si la condition est vraie, `a`, sinon `b`.
+- `this.nom.set(...)` remplit la boîte, donc le champ se remplit aussi : c'est l'autre sens de `[(ngModel)]`.
+
+> **Attention avec `'update'`** : envoyez **toutes** les colonnes de la table. Une colonne que vous n'envoyez pas est vidée dans la base.
+
+**On essaie** : `npm run build`, F5, ouvrez la fiche de « Essai », « Modifier », changez le nom, enregistrez.
+
+---
+
+## A9. Supprimer
+
+**But** : un bouton rouge sur la fiche.
+
+**1. On écrit** `ma-fiche.ts` :
+
+```ts
+import { Component, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Ligne, apj, naviguer } from '../../apj'; // NOUVEAU : naviguer
+
+@Component({
+  imports: [RouterLink],
+  templateUrl: './ma-fiche.html',
+  host: { class: 'content-wrapper' },
+})
+export class MaFiche {
+  id = input<string>();
+
+  fokontany = signal<Ligne | null>(null);
+
+  ngOnInit() {
+    this.lire();
+  }
+
+  async lire() {
+    const resultat = await apj.objet('fokotany.FokotanyLib', this.id());
+    this.fokontany.set(resultat.objet);
+  }
+
+  // NOUVEAU
+  async supprimer() {
+    if (!confirm('Supprimer ce fokontany ?')) return; // « Annuler » : on s'arrête là
+    await apj.crud('delete', 'fokotany.Fokotany', { id: this.id() });
+    naviguer('apprendre/ma-liste');
+  }
+}
+```
+
+**2. On ajoute le bouton** dans `ma-fiche.html`, sous « Modifier » :
+
+```html
+    <!-- NOUVEAU -->
+    <button type="button" class="btn btn-danger" (click)="supprimer()">Supprimer</button>
+```
+
+**Voici comment ça se lie** :
+
+```
+ ma-fiche.html   <button (click)="supprimer()">
+                              │
+                              ▼
+ ma-fiche.ts     confirm('Supprimer ce fokontany ?')  ── Annuler ──►  return : on ne fait rien
+                              │ OK
+                              ▼
+                 apj.crud('delete', 'fokotany.Fokotany', { id })
+                              │
+                              ▼
+ Fokotany.cs     controlerDelete(c) : a-t-il des logements ?
+                    │ non                        │ oui : throw new Exception("...")
+                    ▼                            ▼
+                 supprimé                     alerte, et la méthode s'arrête : naviguer(...) n'est pas exécuté
+                    │
+                    ▼
+ ma-fiche.ts     naviguer('apprendre/ma-liste')
+```
+
+**On essaie** : `npm run build`, F5. Sur un fokontany qui a des logements, le serveur refuse et explique pourquoi. Sur « Essai », la suppression marche et la liste revient.
+
+---
+
+## A10. Un composant dans une page
+
+**But** : afficher les logements du fokontany sous sa fiche, avec un composant à part. On peut ensuite le réutiliser dans d'autres pages.
+
+**1. On écrit** `pages/apprendre/mes-logements.ts` :
+
+```ts
+import { Component, input, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { Ligne, apj } from '../../apj';
+
+@Component({
+  selector: 'app-mes-logements', // le nom de sa balise
+  imports: [RouterLink],
+  templateUrl: './mes-logements.html',
+})
+export class MesLogements {
+  idFokontany = input.required<string>(); // donné par la page qui l'affiche
+
+  lignes = signal<Ligne[]>([]);
+
+  ngOnInit() {
+    this.lire();
+  }
+
+  async lire() {
+    this.lignes.set(await apj.tout('logement.LogementLib', { eq_id_fokontany: this.idFokontany(), ordre: 'adresse' }));
+  }
+}
+```
+
+**2. On écrit** `pages/apprendre/mes-logements.html` :
+
+```html
+<h3>Logements ({{ lignes().length }})</h3>
+<table class="table table-striped table-bordered">
+  <thead>
+    <tr>
+      <th>Adresse</th>
+      <th>Habitants</th>
+    </tr>
+  </thead>
+  <tbody>
+    @for (l of lignes(); track l.id) {
+      <tr>
+        <td>
+          <a routerLink="/commune/logement-fiche" [queryParams]="{ id: l.id }">{{ l.adresse }}</a>
+        </td>
+        <td>{{ l.nb_personne }}</td>
+      </tr>
+    } @empty {
+      <tr>
+        <td colspan="2">Aucun logement</td>
+      </tr>
+    }
+  </tbody>
+</table>
+```
+
+**3. On le pose dans la fiche.** Dans `ma-fiche.ts` :
+
+```ts
+import { MesLogements } from './mes-logements'; // NOUVEAU
+```
+
+```ts
+  imports: [RouterLink, MesLogements], // NOUVEAU : MesLogements
+```
+
+Dans `ma-fiche.html`, sous le bouton « Supprimer » :
+
+```html
+    <!-- NOUVEAU : un composant dans la page -->
+    <app-mes-logements [idFokontany]="f.id" />
+```
+
+**Voici comment ça se lie** :
+
+```
+ mes-logements.ts   selector: 'app-mes-logements'            idFokontany = input.required<string>()
+                                 │ même nom                          ▲ même nom
+                                 ▼                                   │
+ ma-fiche.html      <app-mes-logements                   [idFokontany]="f.id" />
+                                                                        │
+                                                                        └── la valeur donnée par la fiche
+
+ ma-fiche.ts        import { MesLogements } ...   et   imports: [RouterLink, MesLogements]
+                    sans ces deux lignes, Angular ne connaît pas la balise <app-mes-logements>
+```
+
+- Pas de ligne dans `routes.ts` : ce composant n'est pas une page, il n'a pas d'adresse. Il a un `selector`, le nom de sa balise.
+- `input.required` : la page qui l'affiche **doit** donner cette valeur. Sinon, `npm run build` affiche une erreur.
+- `apj.tout(...)` lit toutes les lignes d'un coup, sans pages. `eq_id_fokontany` ne garde que celles de ce fokontany.
+
+**On essaie** : `npm run build`, F5 sur une fiche. Les logements sont sous les boutons, et un clic sur une adresse ouvre la vraie fiche du logement.
+
+Vous savez maintenant écrire une page Angular à la main. Tout le reste du projet est fait avec ces mêmes éléments.
+
+---
+
+## A11. La même liste avec le moteur
+
+Votre liste (étapes A1 à A5) fait une centaine de lignes, dans deux fichiers. Le projet a plus de 60 pages de ce genre : des listes, des formulaires, des fiches. C'est pour cela que le moteur existe : on **décrit** la page, et un composant Angular déjà écrit l'affiche.
+
+**1. On écrit** `pages/apprendre/ma-liste-courte.ts` (pas de fichier `.html`) :
+
+```ts
+import { bouton, pageListe } from '../../apj';
+
+export const MaListeCourte = pageListe({
+  titre: 'Mes fokontany',
+  classe: 'fokotany.FokotanyLib',
+  criteres: { nom: 'Le nom contient' },
+  colonnes: { id: 'Id', nom: 'Fokontany', nom_commune: 'Commune' },
+  liens: { nom: 'apprendre/ma-fiche' },
+  ordre: 'nom',
+  boutons: [bouton('Nouveau fokontany', 'apprendre/ma-saisie')],
+});
+```
+
+**2. On écrit** la route :
+
+```ts
+import { MaListeCourte } from './pages/apprendre/ma-liste-courte';
+```
+
+```ts
+  page('apprendre/ma-liste-courte', 'Ma liste courte', MaListeCourte),
+```
+
+**Voici comment ça se lie**. Chaque étape du moteur ressemble à une des vôtres :
+
+```
+ ma-liste-courte.ts          pageListe({ titre, classe, colonnes, ... })     des données, pas d'affichage
+                                       │
+                                       ▼
+ apj/routes.ts               page(...) voit « c'est une liste » et choisit le composant PageListe
+                                       │
+                                       ▼
+ apj/pages/page-liste.ts     description = input.required(...)               il reçoit la description (comme en A10)
+ apj/pages/page-liste.html   <h1>{{ d.titre }}</h1>                          il affiche le titre (A1)
+                             <apj-liste [description]="d" />                 et pose un autre composant (A10)
+                                       │
+                                       ▼
+ apj/liste/liste.ts          apj.rechercher(...), trier, allerPage           il lit, trie, change de page (A3 à A5)
+ apj/liste/liste.html        <table> @for ... </table>                       il affiche le tableau (A2)
+```
+
+Ouvrez ces fichiers dans `CommuneWeb/src/app/apj/` : vous reconnaîtrez `signal`, `computed`, `input`, `@if`, `@for`, `(click)`. Le moteur ajoute l'export, le choix des colonnes, les mots-clés, et garde le filtre dans l'adresse.
+
+**Chaque ligne remplace un morceau de ce que vous avez écrit** :
+
+| Dans `ma-liste-courte.ts` | À la main |
+|---|---|
+| `titre: 'Mes fokontany'` | `<h1>{{ titre }}</h1>` (A1) |
+| `colonnes: { id: 'Id', nom: 'Fokontany', ... }` | les `<th>`, le `@for` et les `<td>` (A2) |
+| `classe: 'fokotany.FokotanyLib'` | `apj.rechercher('fokotany.FokotanyLib')` (A3) |
+| `criteres: { nom: 'Le nom contient' }` | le `<form>`, `[(ngModel)]="nom"` et `crit_nom` (A4) |
+| `ordre: 'nom'` | `tri = signal('nom asc')` (A5) |
+| rien à écrire | `trier()`, `allerPage()`, `nbPages` (A5) |
+| `liens: { nom: 'apprendre/ma-fiche' }` | `<a routerLink="..." [queryParams]="{ id: l.id }">` (A6) |
+| `boutons: [bouton('Nouveau fokontany', ...)]` | `<a routerLink="/apprendre/ma-saisie">` (A7) |
+
+### Une vraie page du projet : `commune.ts`
+
+Ouvrez `CommuneWeb/src/app/pages/commune/commune.ts`. Toutes les pages des communes et des fokontany sont dans ce seul fichier, sans `.html`. Trois de ces descriptions correspondent à vos trois pages :
+
+| Dans `commune.ts` | Vos fichiers |
+|---|---|
+| `FokontanyListe = pageListe({ ... })` | `ma-liste.ts` et `ma-liste.html` |
+| `FokontanyFiche = pageFiche({ ... })` | `ma-fiche` et `mes-logements` (la partie `listes: [ ... ]`) |
+| `FokontanySaisie = pageSaisie({ ... })` | `ma-saisie.ts` et `ma-saisie.html` |
+
+**Voici comment elles se lient** : chaque page donne l'adresse de la suivante.
+
+```
+ menu « Fokontany »
+        │ commune/fokontany-liste
+        ▼
+ FokontanyListe ───── liens: { id: 'commune/fokontany-fiche' } ─────► FokontanyFiche
+        │                                                               │         ▲
+        │ boutons: [bouton('Nouveau fokontany',                         │         │ retour:
+        │            'commune/fokontany-saisie')]                       │         │ 'commune/fokontany-fiche'
+        │                                                               │         │ (après Enregistrer)
+        │                          modifier: 'commune/fokontany-saisie' │         │
+        └─────────────────────►  FokontanySaisie  ◄─────────────────────┘         │
+                                        └─────────────────────────────────────────┘
+```
+
+Chaque adresse est déclarée dans `routes.ts`, comme les vôtres : `page('commune/fokontany-liste', 'Fokontany', FokontanyListe)`.
+
+### Où lire le code du moteur
+
+| Pour voir comment il | Ouvrez, dans `CommuneWeb/src/app/apj/` |
+|---|---|
+| appelle le serveur | `api.ts`, `charger.ts` |
+| affiche une liste | `liste/liste.ts` et `liste.html` |
+| affiche une fiche | `pages/page-fiche.ts` et `.html`, `blocs/details.ts` et `.html` |
+| affiche un formulaire et enregistre | `formulaire/formulaire.ts` et `.html` |
+| fabrique les boutons | `page.ts`, `blocs/boutons.ts` et `.html` |
+
+### `charger` : le raccourci à connaître
+
+Dans les pages Angular du projet, vous verrez `charger(...)` à la place de `signal` + `ngOnInit` + `lire()`. Dans `ma-fiche.ts`, cela donne :
+
+```ts
+  fokontany = charger(async () => {
+    const resultat = await apj.objet('fokotany.FokotanyLib', this.id());
+    return resultat.objet;
+  });
+```
+
+C'est la même lecture, mais on écrit `return` au lieu de `.set(...)`. Le `.html` ne change pas. En plus, les données sont relues toutes seules quand l'`id` de l'adresse change.
+
+### Quand utiliser quoi ?
+
+| La page est | On écrit | Où c'est expliqué |
+|---|---|---|
+| une liste, une saisie ou une fiche classique | une description : `pageListe`, `pageSaisie`, `pageFiche` | partie B, 4.2 à 4.7 |
+| particulière | un composant `.ts` + `.html`, avec `charger` et les blocs `<apj-...>` | partie B, 4.8 |
+| un exercice, ou un affichage qui n'existe nulle part | tout à la main | partie A |
+
+---
+
+## A12. Créer une application Angular de zéro
+
+**But** : voir comment le dossier `CommuneWeb` a pu être créé. On fait une petite application à part, **en dehors du projet**, qui lit les mêmes fokontany.
+
+**1. On crée** l'application (2 à 3 minutes, Angular est téléchargé) :
+
+```bash
+npx -y @angular/cli@22 new mon-front --minimal --style=css --ssr=false --skip-git --defaults
+cd mon-front
+```
+
+Si Angular propose de partager des statistiques, répondez `N`.
+
+**Voici ce qu'Angular a créé, et comment ça se lie** :
+
+```
+ src/index.html            <app-root></app-root>              la seule page du site, presque vide
+                                 ▲ même nom
+ src/app/app.ts            selector: 'app-root'               le premier composant ; il contient <router-outlet />
+                                 ▲                            = « ici s'affiche la page de l'adresse »
+ src/main.ts               bootstrapApplication(App, appConfig)      démarre Angular
+                                                        │
+                                                        ▼
+ src/app/app.config.ts     provideRouter(routes)              active les adresses
+                                          │
+                                          ▼
+ src/app/app.routes.ts     routes = [ ]                       la liste des pages, vide pour l'instant
+```
+
+Le projet a les mêmes fichiers : `CommuneWeb/src/index.html`, `src/main.ts`, `src/app/app.ts`, `src/app/app.config.ts` et `src/app/routes.ts`. Une seule différence : son premier composant se pose directement sur la balise `<body>` (`selector: 'body'`).
+
+**2. On écrit** `src/app/ma-liste.ts` et `src/app/ma-liste.html` : reprenez ceux de l'étape A3, version `fetch` (ici, `apj` n'existe pas). Enlevez la ligne `host: ...`, qui sert au gabarit du projet.
+
+**3. On écrit** `src/app/app.routes.ts` :
+
+```ts
+import { Routes } from '@angular/router';
+import { MaListe } from './ma-liste';
+
+export const routes: Routes = [{ path: '', component: MaListe }];
+```
+
+**4. On écrit** `src/app/app.ts` et `src/app/app.html` :
+
+```ts
+import { Component } from '@angular/core';
+import { RouterOutlet } from '@angular/router';
+
+@Component({
+  selector: 'app-root',
+  imports: [RouterOutlet],
+  templateUrl: './app.html',
+})
+export class App {}
+```
+
+```html
+<h1>Mon application</h1>
+<router-outlet />
+```
+
+**5. On écrit** `proxy.conf.json`, à côté de `package.json` :
+
+```json
+{
+  "/api": { "target": "http://localhost:5080" }
+}
+```
+
+Le navigateur parle seulement à l'application Angular. Le proxy transmet les adresses `/api/...` au serveur C# :
+
+```
+ navigateur ───► http://localhost:4200  (Angular)
+                        │ /api/...
+                        ▼
+                 http://localhost:5080  (C#, lancé par run.bat) ───► Oracle
+```
+
+**6. On lance** :
+
+```bash
+npx ng serve --proxy-config proxy.conf.json
+```
+
+**On essaie** : connectez-vous d'abord sur `http://localhost:5080/app/`, puis ouvrez `http://localhost:4200` dans le même navigateur. La liste s'affiche, avec la même session. Pour arrêter : Ctrl+C.
+
+---
+
+## A13. Aide-mémoire, erreurs et exercices
+
+### Tout ce qui se lie, en un tableau
+
+| Ceci | se lie à | par |
+|---|---|---|
+| l'adresse `/app/apprendre/ma-liste` | `page('apprendre/ma-liste', ...)` dans `routes.ts` | le même chemin |
+| `page(..., MaListe)` | `export class MaListe` | l'`import` en haut de `routes.ts` |
+| `ma-liste.ts` | `ma-liste.html` | `templateUrl` |
+| `titre = ...` | `{{ titre }}` | le même nom |
+| `lignes = signal(...)` | `@for (l of lignes(); ...)` | le même nom, avec `()` |
+| un champ `<input>` | `nom = signal('')` | `[(ngModel)]="nom"` |
+| un bouton | la méthode `trier()` | `(click)="trier('nom')"` |
+| une page | une autre page | `routerLink` et `[queryParams]`, ou `naviguer(...)` |
+| `?id=...` dans l'adresse | `id = input<string>()` | le même nom |
+| un composant | la balise `<app-mes-logements>` | son `selector`, et `imports: [...]` |
+| la page | la classe C# | `'fokotany.FokotanyLib'` = dossier.Classe |
+| `l.nom_commune` | la colonne `NOM_COMMUNE` | le même nom, en passant par le champ C# |
+
+### Les signes dans le `.html`
+
+| On écrit | Sens |
+|---|---|
+| `{{ x }}` | affiche `x` |
+| `[attribut]="x"` | donne la valeur `x` à un attribut ou à un composant |
+| `(evenement)="action()"` | lance l'action quand l'événement arrive |
+| `[(ngModel)]="x"` | les deux à la fois : le champ et la boîte `x` restent pareils |
+| `@if`, `@else` | affiche selon une condition |
+| `@for`, `@empty` | répète pour chaque ligne |
+
+### Ce que vous verrez sur Internet
+
+Beaucoup d'exemples montrent l'ancienne écriture d'Angular. Voici la correspondance :
+
+| Ancienne écriture | Ici (Angular 22) |
+|---|---|
+| `*ngIf="x"` | `@if (x) { ... }` |
+| `*ngFor="let l of lignes"` | `@for (l of lignes; track l.id) { ... }` |
+| `@Input() id` | `id = input()` |
+| `app.module.ts`, `NgModule` | `imports: [...]` dans chaque composant |
+| `HttpClient` et `.subscribe(...)` | `await apj...` ou `await fetch(...)` |
+
+Dans les pages du projet, vous verrez aussi `protected readonly` devant les propriétés. Cela veut dire : utilisée seulement par cette page, et jamais remplacée. Le code marche pareil sans.
+
+### Erreurs fréquentes
+
+`npm run build` donne le message, le fichier, la ligne et la colonne. Voici une faute de frappe dans `ma-liste.html`, ligne 2 :
+
+```
+X [ERROR] TS2551: Property 'titr' does not exist on type 'MaListe'. Did you mean 'titre'?
+
+    src/app/pages/apprendre/ma-liste.html:2:9:
+      2 │   <h1>{{ titr }}</h1>
+        ╵          ~~~~
+```
+
+Corrigez toujours la **première** erreur : les suivantes viennent souvent d'elle.
+
+**`npm run build` affiche une erreur**
+
+| Message | Cause | Solution |
+|---|---|---|
+| `Property 'titr' does not exist on type 'MaListe'` | le nom n'est pas le même dans le `.html` et dans le `.ts` | écrire le même nom |
+| `Can't bind to 'ngModel' since it isn't a known property of 'input'` | `FormsModule` manque dans le `.ts` | l'importer, et l'ajouter dans `imports: [...]` |
+| `Can't bind to 'queryParams' since it isn't a known property of 'a'` | `RouterLink` manque dans le `.ts` | l'importer, et l'ajouter dans `imports: [...]` |
+| `'app-mes-logements' is not a known element` | la page ne connaît pas ce composant | l'importer, l'ajouter dans `imports: [...]`, vérifier son `selector` |
+| `Required input 'idFokontany' from component MesLogements must be specified` | la page ne donne pas la valeur | `[idFokontany]="f.id"` dans la balise |
+| `Type 'WritableSignal<Ligne[]>' must have a '[Symbol.iterator]()' method` | parenthèses oubliées dans le `@for` | `@for (l of lignes(); ...)` |
+| `Could not find template file './maliste.html'` | le nom dans `templateUrl` n'est pas celui du fichier | recopier le nom exact |
+| `Cannot find name 'apj'` | l'`import` manque | `import { apj } from '../../apj';` |
+| `Unexpected closing tag "tbody"` | une accolade `}` ou une balise n'est pas fermée, un peu plus haut | la fermer |
+
+**Ça compile, mais l'écran n'est pas bon**
+
+| Ce que vous voyez | Cause | Solution |
+|---|---|---|
+| rien n'a changé | pas de `npm run build`, ou page pas rechargée | `npm run build`, puis F5 |
+| la page d'accueil à la place de la vôtre | la ligne `page(...)` manque dans `routes.ts`, ou le chemin est différent | comparer l'adresse et le chemin, lettre par lettre |
+| la page de connexion | pas encore connecté, ou `run.bat` vient d'être relancé | se connecter |
+| `[Signal: 6]` au lieu de `6` | parenthèses oubliées | `{{ total() }}` |
+| une colonne vide | le nom n'existe pas (`l.nomcommune`) | F12, onglet Réseau, `rechercher` : la réponse montre les vrais noms |
+| alerte « Classe non autorisee » | nom de classe mal écrit | `'fokotany.FokotanyLib'` : dossier.Classe, comme dans `Metier/` |
+| alerte « Champ inconnu » ou « Tri invalide » | le nom après `crit_`, ou celui du tri, n'est pas un champ de la classe | écrire le nom exact du champ |
+
+### À vous de jouer
+
+1. Dans `ma-liste`, ajoutez une colonne « Logements » (champ `nb_logement`), avec le tri.
+2. Ajoutez une deuxième recherche : la commune contient... (`crit_nom_commune`).
+3. Dans `ma-fiche`, ajoutez un lien vers la vraie fiche de la commune (`/commune/commune-fiche`, avec `id` = `f.id_commune`).
+4. Refaites la liste, la fiche et la saisie pour les catégories d'articles : classe `article.CategorieArticle` (pour lire et pour enregistrer), champs `nom` et `description`.
+5. Passez à la partie B : un module complet, avec sa table et sa classe C#.
+
+### Remettre le projet comme avant
+
+Supprimez le dossier `CommuneWeb/src/app/pages/apprendre/`, enlevez dans `routes.ts` les lignes qui contiennent `apprendre`, puis `npm run build`.
+
+---
+
+# Partie B. Ajouter un module complet
+
+Cette partie montre, pas à pas, comment ajouter une fonctionnalité complète : la table dans la base, la classe métier en C#, puis l'affichage en Angular (liste avec filtres, saisie, modification, suppression, fiche, page personnalisée, menu).
 
 **Exemple suivi tout au long du guide : les équipements de la commune** (salles, terrains, matériel) **et leurs réservations**. Une personne réserve un équipement pour quelques jours. Le montant est calculé automatiquement (nombre de jours × tarif), et la réservation est ensuite payée ou annulée.
 
-**Sommaire**
+**Sommaire de la partie B**
 
-0. Comment l'application est organisée (et où est le code de l'API)
+0. Comment l'application est organisée, où est le code de l'API, et comment tout se lie
 1. La base : une migration
 2. Les classes métier (C#)
 3. L'API : rien à écrire (et comment l'affichage et le serveur communiquent)
@@ -45,7 +1522,7 @@ Dans `CommuneApp/Web/Api/`. Ce sont des **servlets du framework APJ**, qui reço
 | Fichier | Adresses | Rôle |
 |---|---|---|
 | `ApiServlet.cs` | — | base commune : sécurité (session obligatoire, en-tête `X-Requested-With`), erreurs (`400 {"erreur": "..."}`), conversion des objets en JSON (`ApjJson`), lecture des filtres (`Criteres`) |
-| `DonneesApi.cs` | `/api/rechercher`, `/api/objet`, `/api/champs`, `/api/liste`, `/api/crud` | **générique** : listes, fiches, formulaires, listes déroulantes, création / modification / suppression / validation / annulation, pour **n'importe quelle** classe métier |
+| `DonneesApi.cs` | `/api/rechercher`, `/api/objet`, `/api/champs`, `/api/liste`, `/api/crud`, `/api/multiple` | **générique** : listes, fiches, formulaires, listes déroulantes, création / modification / suppression / validation / annulation, pour **n'importe quelle** classe métier |
 | `MethodeApi.cs` | `/api/methode` | **générique** : appelle une méthode de votre classe métier marquée `[ApiMethode]` |
 | `SessionApi.cs` | `/api/connexion`, `/api/session`, `/api/deconnexion`, `/api/menu` | connexion et menu dynamique |
 | `ActeApi.cs`, `PersonneApi.cs` | `/api/acte/...`, `/api/personne/...`, `/api/budget` | servlets propres aux actes et aux personnes (écrites avant `/api/methode`) |
@@ -56,6 +1533,46 @@ Le trajet complet d'une requête, avec le code des deux côtés, est montré à 
 
 - toute classe d'un dossier `Metier/<module>/` est accessible tout de suite (sauf les classes techniques `user` et `societe`) ;
 - pour un calcul propre à votre module (statistique, résumé, action spéciale), écrivez une méthode dans **votre classe métier** et marquez-la `[ApiMethode]` (étape 3).
+
+### Voici comment ça se lie
+
+On écrit les fichiers dans cet ordre. Chacun se lie au suivant par **un nom écrit pareil** :
+
+| Étape | On écrit | Ce qui le lie à la suite |
+|---|---|---|
+| 1 | `Migrations/migration22122026001.sql` | le nom des tables, des vues et des colonnes |
+| 2 | `Metier/equipement/Equipement.cs`, `EquipementLib.cs`, `Reservation.cs`, `ReservationLib.cs` | `setNomTable("...")`, et un champ par colonne |
+| 3 | rien : l'API existe déjà | `dossier.Classe` |
+| 4 | `pages/equipement/equipement.ts`, `reservation.ts`, `reservation-fiche.ts` et `.html` | `classe: 'equipement.Equipement'` |
+| 5 | une ligne par page dans `routes.ts` | le nom exporté et le chemin de la page |
+| 6 | `run.bat` | on essaie |
+
+Le même schéma avec les vrais noms de l'exemple. À gauche, on **enregistre** (table) ; à droite, on **lit** (vue) :
+
+```
+ 1. migration    table EQUIPEMENT_COMMUNAL                  vue EQUIPEMENT_COMMUNAL_LIB
+                 colonne TARIF_JOUR                         colonne NOM_FOKONTANY
+                      │ même nom                                 │ même nom
+                      ▼                                          ▼
+ 2. classe C#    Equipement.cs                              EquipementLib.cs
+                 setNomTable("EQUIPEMENT_COMMUNAL")         setNomTable("EQUIPEMENT_COMMUNAL_LIB")
+                 private double tarif_jour;                 private string nom_fokontany;
+                      │ dossier.Classe                           │ dossier.Classe
+                      ▼                                          ▼
+ 4. page         EquipementSaisie = pageSaisie({            EquipementListe = pageListe({
+                   classe: 'equipement.Equipement',           classe: 'equipement.EquipementLib',
+                   champs: { tarif_jour: ... },               colonnes: { nom_fokontany: ... },
+                 })                                         })
+                      │ même nom (import)                        │ même nom (import)
+                      ▼                                          ▼
+ 5. routes.ts    page('equipement/equipement-saisie',       page('equipement/equipement-liste',
+                      'Équipement', EquipementSaisie)            'Équipements', EquipementListe)
+                      ▲ même chemin                              ▲ même chemin
+                      │                                          │
+ qui l'ouvre ?   le bouton de la liste :                    le menu, écrit dans la migration (étape 1) :
+                 bouton('Nouvel équipement',                HREF = 'module.jsp?but=equipement/
+                   'equipement/equipement-saisie')                  equipement-liste.jsp'
+```
 
 ---
 
@@ -158,7 +1675,7 @@ JOIN PERSONNE p ON p.ID = r.ID_PERSONNE;
 
 -- menu : Equipements > Liste des equipements, Reservations (droits pour tous les utilisateurs : REFUSER = *)
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
-SELECT 'MENDYNEQUIP01', 'Equipements', 'stadium', NULL, 23, 1, NULL FROM DUAL
+SELECT 'MENDYNEQUIP01', 'Equipements', 'stadium', NULL, 27, 1, NULL FROM DUAL
 WHERE NOT EXISTS (SELECT 1 FROM MENUDYNAMIQUE WHERE ID = 'MENDYNEQUIP01');
 
 INSERT INTO MENUDYNAMIQUE (ID, LIBELLE, ICONE, HREF, RANG, NIVEAU, ID_PERE)
