@@ -25,7 +25,6 @@ namespace caisse
         private double sortie;
         private string mode_paiement;
         private string mode_lib;
-        private string reference;
         private string libelle;
         private string id_facture_client;
         private string id_facture_achat;
@@ -70,8 +69,6 @@ namespace caisse
         public virtual void setMode_paiement(string mode_paiement) { this.mode_paiement = mode_paiement; }
         public virtual string getMode_lib() { return mode_lib; }
         public virtual void setMode_lib(string mode_lib) { this.mode_lib = mode_lib; }
-        public virtual string getReference() { return reference; }
-        public virtual void setReference(string reference) { this.reference = reference; }
         public virtual string getLibelle() { return libelle; }
         public virtual void setLibelle(string libelle) { this.libelle = libelle; }
         public virtual string getId_facture_client() { return id_facture_client; }

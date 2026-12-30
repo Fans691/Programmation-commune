@@ -227,15 +227,12 @@ Même méthode : **Actes → Nouvel acte**, **Créer**, remplir, **Enregistrer**
 
 ### 6.2 Une entrée d'argent
 
-**Trésorerie → Opération diverse** : Opération **Entrée d'argent**, Caisse `Banque Test`, Montant `50000`, Objet `Subvention`, Mode de paiement **Virement**, **Enregistrer**.
-
-⛔ « Indiquez la référence du paiement (numéro du chèque, du virement ou de la transaction) »
-
-Référence `VIR-001`, **Enregistrer**. ✅ Banque Test passe à **150 000 Ar** (Trésorerie → Caisses).
+**Trésorerie → Opération diverse** : Opération **Entrée d'argent**, Caisse `Banque Test`, Montant `50000`, Objet `Subvention`, **Enregistrer**.
+✅ Le numéro (`MCS...`) est donné automatiquement et le mode de paiement est « Virement », car c'est un compte bancaire. Banque Test passe à **150 000 Ar** (Trésorerie → Caisses).
 
 ### 6.3 Une sortie, puis son annulation
 
-1. **Trésorerie → Opération diverse** : **Sortie d'argent**, Caisse `Caisse Commune Testville`, Montant `1000`, Objet `Timbres`, Mode **Espèces**, **Enregistrer**. ✅ La caisse descend à 55 000 Ar.
+1. **Trésorerie → Opération diverse** : **Sortie d'argent**, Caisse `Caisse Commune Testville`, Montant `1000`, Objet `Timbres`, **Enregistrer**. ✅ La caisse descend à 55 000 Ar.
 2. **Trésorerie → Journal de caisse**, cliquez sur la **date** de la ligne « Timbres », puis **Annuler ce mouvement**, **OK**. ✅ La caisse revient à 56 000 Ar ; le mouvement reste dans le journal, « Annulé ».
 
 ### 6.4 Un virement entre caisses
@@ -294,20 +291,18 @@ Sur la demande : **Commander**, Fournisseur `Librairie Test`, **Enregistrer** (�
 
 ### 8.5 La facture et son paiement
 
-1. **Achats → Bons de commande**, cliquez sur `BC-2026-0001`, **Enregistrer la facture**, puis tout de suite **Enregistrer**.
-   ⛔ « Indiquez le numéro de la facture du fournisseur »
-2. N° de la facture du fournisseur `F-001`, **Enregistrer** (✅ `FF-2026-0001`), **Valider**, **OK**. ✅ « Reste à payer : 20 000 Ar ».
-3. **Payer** : Caisse `Banque Test`, Mode de paiement **Chèque**, Référence `CHQ-001`, **Enregistrer**. ✅ « Facture soldée. »
+1. **Achats → Bons de commande**, cliquez sur `BC-2026-0001`, **Enregistrer la facture**, **Enregistrer**. ✅ `FF-2026-0001` : le numéro est automatique.
+2. **Valider**, **OK**. ✅ « Reste à payer : 20 000 Ar ».
+3. **Payer** : Caisse `Banque Test`, Mode de paiement **Chèque**, **Enregistrer**. ✅ « Facture soldée. »
 
 ### 8.6 Une facture directe, sans bon de commande
 
-1. **Achats → Factures des fournisseurs**, **Nouvelle facture** : Commune `Testville`, Fournisseur `Librairie Test`, N° `F-001`, Article `Cahier Test`, Quantité `5`, **Enregistrer**.
-   ⛔ « La facture F-001 de Librairie Test est déjà enregistrée (FF-2026-0001) »
-2. N° `F-002`, **Enregistrer**, **Valider**, **OK**. ✅ « Reste à payer : 5 000 Ar », et le stock passe à **25** (Stock → État du stock).
+1. **Achats → Factures des fournisseurs**, **Nouvelle facture** : Commune `Testville`, Fournisseur `Librairie Test`, Article `Cahier Test`, Quantité `5`, **Enregistrer** (✅ `FF-2026-0002`).
+2. **Valider**, **OK**. ✅ « Reste à payer : 5 000 Ar », et le stock passe à **25** (Stock → État du stock).
 
 ### 8.7 Un avoir du fournisseur
 
-1. **Achats → Factures des fournisseurs**, cliquez sur `FF-2026-0002`, **Enregistrer un avoir**. N° de l'avoir `AV-001`, Quantité de l'avoir `1`, Motif `Cahier abîmé`, **Enregistrer**, **OK**. ✅ `AF-2026-0001`.
+1. **Achats → Factures des fournisseurs**, cliquez sur `FF-2026-0002`, **Enregistrer un avoir**. Quantité de l'avoir `1`, Motif `Cahier abîmé`, **Enregistrer**, **OK**. ✅ `AF-2026-0001`.
 2. **Voir la facture**. ✅ « Reste à payer : 4 000 Ar ».
 3. **Payer** : Caisse `Caisse Commune Testville`, **Enregistrer**. ✅ « Facture soldée. »
 

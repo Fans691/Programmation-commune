@@ -117,7 +117,7 @@ export async function recuImprime(m: Ligne): Promise<HTMLElement> {
       entree ? 'Reçu la somme de ' : 'Payé la somme de ',
       el('b', lettres),
       ` (${ariary(m.montant)}), le ${m.date_mouvement}, `,
-      `${m.mode_lib.toLowerCase()}${m.reference ? ' n° ' + m.reference : ''}, ${m.nom_caisse}.`,
+      `${m.mode_lib.toLowerCase()}, ${m.nom_caisse}.`,
     ),
     el('p', 'Objet : ', el('b', m.libelle), '.'),
     signatures(entree ? ['Le payeur', 'Pour la commune'] : ['Le bénéficiaire', 'Pour la commune']),

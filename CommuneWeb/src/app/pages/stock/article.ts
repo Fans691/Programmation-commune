@@ -43,7 +43,6 @@ export const ArticleSaisie = pageSaisie({
   classe: 'article.Article',
   nomtable: 'ARTICLE',
   champs: {
-    code: 'Code (vide = automatique)',
     libelle: 'Libellé',
     id_categorie: CATEGORIE,
     unite: { libelle: 'Unité (pièce, kg, jour...)', defaut: 'Pièce' },
@@ -59,6 +58,7 @@ export const ArticleSaisie = pageSaisie({
     actif: choix('Statut', ['1', 'Actif'], ['0', 'Retiré (plus proposé dans les documents)']),
     description: { libelle: 'Description', saisie: 'zone' },
   },
+  caches: ['code'],
   retour: 'stock/article-fiche',
 });
 

@@ -149,7 +149,7 @@ export function tableauArticles(lignes: Ligne[], suivi: Record<string, string> =
 
 // ===================== paiement d'une facture =====================
 
-/** Modes de paiement (CAISSE_MOUVEMENT.MODE_PAIEMENT) ; la reference est obligatoire sauf en especes. */
+/** Modes de paiement (CAISSE_MOUVEMENT.MODE_PAIEMENT). */
 export const MODE_PAIEMENT = choix(
   'Mode de paiement',
   ['ESPECES', 'Espèces'],
@@ -215,7 +215,6 @@ const description = (cote: Cote, facture: Ligne): PageSaisie =>
       montant: 'Montant (Ar)',
       date_mouvement: { libelle: 'Date', defaut: aujourdhui },
       mode_paiement: { ...MODE_PAIEMENT, defaut: 'ESPECES' },
-      reference: 'Référence (n° de chèque, de virement...)',
     },
     caches: CACHES,
     apres: { page: cote.module + '/facture-fiche', params: { id: facture.id, tab: 'paiements' } },
@@ -268,7 +267,6 @@ export async function pageReglement(cote: Cote, p: ParamsPage): Promise<Enfant> 
         montant: { libelle: 'Montant (Ar)', defaut: String(dues.reduce((s, f) => s + Number(f.montant_reste), 0)) },
         date_mouvement: { libelle: 'Date', saisie: 'date', defaut: aujourdhui },
         mode_paiement: MODE_PAIEMENT,
-        reference: 'Référence (n° de chèque, de virement...)',
       },
       libelle: 'Enregistrer le règlement',
       action: (v) => apj.executer(cote.module + '.Paiement', 'regler', { ...v, montant: versNombre(v['montant']), [cote.champTiers]: id }),
@@ -288,7 +286,7 @@ export function ongletPaiements(cote: Cote) {
       libelle: 'Opération',
       nom_caisse: 'Caisse',
       mode_lib: 'Mode',
-      reference: 'Référence',
+      id: 'Référence',
       montant: 'Montant (Ar)',
       etat_lib: 'État',
     },

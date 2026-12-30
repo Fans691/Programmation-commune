@@ -47,6 +47,12 @@ namespace caisse
             return r[0];
         }
 
+        // mode de paiement d'une operation qui ne le precise pas : celui de la caisse
+        public virtual string modePaiement() {
+            if ("BANQUE".Equals(type_caisse)) return "VIREMENT";
+            return "MOBILE_MONEY".Equals(type_caisse) ? "MOBILE_MONEY" : "ESPECES";
+        }
+
         // ================= LA CAISSE DE LA COMMUNE =================
 
         // Caisse de la commune : la premiere, creee avec elle (Commune.createObject), ou ici pour une commune ajoutee directement en base.

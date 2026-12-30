@@ -99,7 +99,6 @@ export const FournisseurFiche = pageFiche({
         ordre: 'date_facture desc, id desc',
         colonnes: {
           numero: 'N°',
-          reference: 'Facture du fournisseur',
           date_facture: 'Date',
           nom_commune: 'Commune',
           montant_ttc: 'Montant TTC',

@@ -30,7 +30,7 @@ import {
   versNombre,
 } from '../../apj';
 import { chiffres, criteres, filtrePeriode, periode } from '../commerce/analyse';
-import { COMMUNE, MODE_PAIEMENT, caisses, valide } from '../commerce/commun';
+import { COMMUNE, caisses, valide } from '../commerce/commun';
 import { recuImprime } from '../commerce/document';
 
 // ===================== recettes et depenses =====================
@@ -213,7 +213,6 @@ export const MouvementFiche = pageFiche({
     nature_lib: 'Nature',
     montant: 'Montant (Ar)',
     mode_lib: 'Mode de paiement',
-    reference: 'Référence',
     nom_caisse: 'Caisse',
     nom_commune: 'Commune',
     etat_lib: 'État',
@@ -254,10 +253,8 @@ export const OperationSaisie = pageSaisie({
     montant: 'Montant (Ar)',
     libelle: 'Objet (subvention, don, frais...)',
     date_mouvement: { libelle: 'Date', defaut: aujourdhui },
-    mode_paiement: MODE_PAIEMENT,
-    reference: 'Référence (n° de chèque, de virement...)',
   },
-  caches: ['nature', 'id_facture_client', 'id_facture_achat', 'id_mouvement_lie', 'etat', 'iduser'],
+  caches: ['nature', 'mode_paiement', 'id_facture_client', 'id_facture_achat', 'id_mouvement_lie', 'etat', 'iduser'],
   retour: 'tresorerie/mouvement-fiche',
 });
 
@@ -275,7 +272,6 @@ export async function VirementSaisie(): Promise<Enfant> {
         id_arrivee: { ...caisses(), libelle: 'Vers la caisse', estVide: true },
         montant: 'Montant (Ar)',
         date_mouvement: { libelle: 'Date', saisie: 'date', defaut: aujourdhui },
-        reference: 'Référence (n° du bordereau...)',
       },
       libelle: 'Enregistrer le virement',
       action: (v) => apj.executer('caisse.MouvementCaisse', 'virer', { ...v, montant: versNombre(v['montant']) }),

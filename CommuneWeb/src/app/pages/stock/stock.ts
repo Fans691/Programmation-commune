@@ -123,11 +123,11 @@ export async function AjustementSaisie(p: ParamsPage): Promise<Enfant> {
       champs: {
         id_article: {
           ...liste('Article', 'article.ArticleLib', 'nom_complet', { criteres: { eq_actif: 1, eq_est_stocke: 1 } }),
+          // la valeur unitaire (valeur du stock) est le dernier prix d'achat de l'article
           recopier: { designation: 'libelle', prix_unitaire: 'prix_achat' },
           largeur: '40%',
         },
         quantite: { libelle: 'Quantité (ou quantité comptée)', largeur: '20%' },
-        prix_unitaire: { libelle: 'Valeur unitaire (Ar), pour une entrée', largeur: '20%' },
       },
       calculs: { stock: ['En stock', (l, bon) => nombre(stock.get(bon.id_commune + '|' + l.id_article) ?? 0)] },
     },
@@ -193,7 +193,6 @@ async function DocumentBon(id: string): Promise<Enfant> {
     infos: [
       ['Date', b.date_bon],
       ['Document', b.numero_origine],
-      ['Référence', b.reference],
     ],
     tiers: b.nom_tiers
       ? { titre: ['LIVRAISON', 'RETOUR_CLIENT'].includes(b.type_bon) ? 'Client' : 'Fournisseur', lignes: [b.nom_tiers] }
@@ -218,7 +217,6 @@ export const BonFiche = pageFiche({
     date_bon: 'Date',
     nom_tiers: 'Client ou fournisseur',
     numero_origine: 'Facture ou commande',
-    reference: 'Référence',
     remarque: 'Remarque',
     etat_lib: 'État',
   },

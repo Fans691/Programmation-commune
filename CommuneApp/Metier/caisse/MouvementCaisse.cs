@@ -14,6 +14,7 @@ namespace caisse
 {
     // Entree ou sortie d'argent d'une caisse (table CAISSE_MOUVEMENT). Prend effet des son enregistrement (ETAT 11) ;
     // annule (ETAT 0), il reste dans le journal sans effet. Une caisse ne devient jamais negative.
+    // Sa reference est son numero (MCS000001), donne automatiquement : elle ne se saisit pas.
     //   nature : AUTRE    operation diverse (subvention, don, depense sans facture) : cette classe
     //            VENTE    paiement d'une facture client (vente.Paiement)
     //            ACHAT    paiement d'une facture fournisseur (achat.Paiement)
@@ -27,7 +28,6 @@ namespace caisse
         private string nature;
         private double montant;
         private string mode_paiement;
-        private string reference;
         private string libelle;
         private string id_facture_client;
         private string id_facture_achat;
@@ -52,8 +52,6 @@ namespace caisse
         public virtual void setMontant(double montant) { this.montant = montant; }
         public virtual string getMode_paiement() { return mode_paiement; }
         public virtual void setMode_paiement(string mode_paiement) { this.mode_paiement = mode_paiement; }
-        public virtual string getReference() { return reference; }
-        public virtual void setReference(string reference) { this.reference = reference; }
         public virtual string getLibelle() { return libelle; }
         public virtual void setLibelle(string libelle) { this.libelle = libelle; }
         public virtual string getId_facture_client() { return id_facture_client; }
@@ -85,10 +83,7 @@ namespace caisse
             if (montant <= 0) throw new Exception("Le montant doit être supérieur à 0");
             preparer(c);
             if (!"ENTREE".Equals(sens) && !"SORTIE".Equals(sens)) throw new Exception("Indiquez s'il s'agit d'une entrée ou d'une sortie d'argent");
-            if (vide(mode_paiement)) mode_paiement = "ESPECES";
-            if (vide(reference) && ("CHEQUE".Equals(mode_paiement) || "MOBILE_MONEY".Equals(mode_paiement) || ("VIREMENT".Equals(mode_paiement) && !"VIREMENT".Equals(nature)))) {
-                throw new Exception("Indiquez la référence du paiement (numéro du chèque, du virement ou de la transaction)");
-            }
+            if (vide(mode_paiement)) mode_paiement = caisse.modePaiement();
             if (libelle.Length > 255) libelle = libelle.Substring(0, 255);
             setEtat(ConstanteEtat.getEtatValider());
         }
@@ -152,7 +147,7 @@ namespace caisse
         // vrai seulement pendant virer(...) : un virement ne se cree pas par une simple operation diverse
         private bool virementEnCours;
 
-        // Page tresorerie/virement-saisie : id_depart, id_arrivee, montant, date_mouvement, reference.
+        // Page tresorerie/virement-saisie : id_depart, id_arrivee, montant, date_mouvement.
         // Deux mouvements lies, dans la meme transaction : l'argent ne se perd ni ne se cree.
         [ApiMethode]
         public static object virer(Parametres p, string u, Connection c) {
@@ -175,7 +170,6 @@ namespace caisse
             m.libelle = libelle;
             m.montant = p.nombre("montant", 0);
             m.date_mouvement = p.date("date_mouvement");
-            m.reference = p.texte("reference");
             m.mode_paiement = "VIREMENT";
             m.id_mouvement_lie = idLie;
             return m;

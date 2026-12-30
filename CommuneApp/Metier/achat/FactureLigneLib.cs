@@ -10,7 +10,6 @@ namespace achat
     //   prix_commande, ecart_prix : comparaison avec le bon de commande
     public class FactureLigneLib : FactureLigne
     {
-        private string reference;
         private string id_fournisseur;
         private string nom_fournisseur;
         private double prix_commande;
@@ -20,8 +19,6 @@ namespace achat
             this.setNomTable("ACHAT_FACTURE_LIGNE_LIB");
         }
 
-        public virtual string getReference() { return reference; }
-        public virtual void setReference(string reference) { this.reference = reference; }
         public virtual string getId_fournisseur() { return id_fournisseur; }
         public virtual void setId_fournisseur(string id_fournisseur) { this.id_fournisseur = id_fournisseur; }
         public virtual string getNom_fournisseur() { return nom_fournisseur; }

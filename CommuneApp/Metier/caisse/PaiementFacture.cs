@@ -65,7 +65,7 @@ namespace caisse
         // ================= PLUSIEURS FACTURES A LA FOIS =================
 
         // Un seul versement pour plusieurs factures du meme client ou fournisseur, dans la commune de la caisse :
-        // les plus anciennes echeances sont payees d'abord. Parametres : id_caisse, montant, date_mouvement, mode_paiement, reference.
+        // les plus anciennes echeances sont payees d'abord. Parametres : id_caisse, montant, date_mouvement, mode_paiement.
         protected object reglerFactures(string conditionTiers, Parametres p, string u, Connection c) {
             Caisse caisse = Caisse.charger(p.texte("id_caisse"), c);
             Commune.verrouiller(caisse.getId_commune(), c);
@@ -81,7 +81,6 @@ namespace caisse
                 PaiementFacture m = nouveau(f, caisse.getId(), Math.Min(montant, f.getMontant_reste()));
                 m.setDate_mouvement(p.date("date_mouvement"));
                 m.setMode_paiement(p.texte("mode_paiement"));
-                m.setReference(p.texte("reference"));
                 m.createObject(u, c);
                 montant -= m.getMontant();
                 nb++;

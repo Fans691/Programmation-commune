@@ -48,7 +48,6 @@ export const FactureListe = pageListe({
   filtres: { eq_type_facture: 'FACTURE' },
   criteres: {
     numero: 'Numéro',
-    reference: 'Facture du fournisseur',
     nom_fournisseur: 'Fournisseur',
     date_facture: intervalle('Date du', 'au'),
     date_echeance: intervalle('Échéance du', 'au'),
@@ -65,7 +64,7 @@ export const FactureListe = pageListe({
   },
   colonnes: {
     numero: 'N°',
-    reference: 'Facture du fournisseur',
+    date_facture: 'Date',
     nom_fournisseur: 'Fournisseur',
     date_echeance: 'Échéance',
     montant_ttc: 'Montant TTC',
@@ -94,7 +93,6 @@ export const FactureSaisie = pageSaisieLignes({
   champs: {
     id_commune: COMMUNE,
     id_fournisseur: FOURNISSEUR,
-    reference: 'N° de la facture du fournisseur',
     date_facture: { libelle: 'Date de la facture', defaut: aujourdhui },
     date_echeance: 'Échéance de paiement (vide = le jour même)',
     remarque: 'Remarque',
@@ -177,7 +175,6 @@ export const FactureFiche = pageFiche({
       : bandeauFacture(ACHAT, f),
   champs: {
     nom_fournisseur: 'Fournisseur',
-    reference: 'N° de la facture du fournisseur',
     nom_commune: 'Commune',
     date_facture: 'Date',
     date_echeance: 'Échéance',
@@ -216,7 +213,7 @@ export const FactureFiche = pageFiche({
         classe: 'achat.FactureLib',
         filtres: (id) => ({ eq_id_facture_origine: id }),
         ordre: 'date_facture, id',
-        colonnes: { numero: 'N°', reference: 'Avoir du fournisseur', date_facture: 'Date', montant_ttc: 'Montant TTC', remarque: 'Motif' },
+        colonnes: { numero: 'N°', date_facture: 'Date', montant_ttc: 'Montant TTC', remarque: 'Motif' },
         liens: { numero: 'achat/avoir-fiche' },
         outils: false,
         vide: 'Aucun avoir',
@@ -251,7 +248,6 @@ const AVOIR = pageSaisieLignes({
   classe: 'achat.Avoir',
   champs: {
     date_facture: { libelle: "Date de l'avoir", defaut: aujourdhui },
-    reference: "N° de l'avoir du fournisseur",
     retour_stock: {
       ...choix(
         'Articles',
@@ -289,7 +285,7 @@ export async function AvoirSaisie(p: ParamsPage): Promise<Enfant> {
       'div.alert.alert-info',
       'Fournisseur : ',
       el('b', f.nom_fournisseur),
-      `, facture ${f.reference}, reste à payer ${ariary(f.montant_reste)}. L'avoir diminue ce que la commune doit ; si la facture est déjà payée, le fournisseur rembourse ou l'avoir sert à payer une autre de ses factures.`,
+      `, reste à payer ${ariary(f.montant_reste)}. L'avoir diminue ce que la commune doit ; si la facture est déjà payée, le fournisseur rembourse ou l'avoir sert à payer une autre de ses factures.`,
     ),
     await formulaireLignes(AVOIR, undefined, p),
   ];
@@ -334,7 +330,6 @@ export const AvoirFiche = pageFiche({
     nom_fournisseur: 'Fournisseur',
     nom_commune: 'Commune',
     date_facture: 'Date',
-    reference: "N° de l'avoir du fournisseur",
     numero_origine: 'Facture corrigée',
     montant_ttc: 'Montant TTC (Ar)',
     remarque: 'Motif',

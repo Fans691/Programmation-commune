@@ -20,7 +20,6 @@ namespace stock
         private string id_facture_client;
         private string id_commande_achat;
         private string id_facture_achat;
-        private string reference;
         // cree par un autre document (Bon.creer), jamais par une saisie
         private bool automatique;
 
@@ -38,8 +37,6 @@ namespace stock
         public virtual void setId_commande_achat(string id_commande_achat) { this.id_commande_achat = id_commande_achat; }
         public virtual string getId_facture_achat() { return id_facture_achat; }
         public virtual void setId_facture_achat(string id_facture_achat) { this.id_facture_achat = id_facture_achat; }
-        public virtual string getReference() { return reference; }
-        public virtual void setReference(string reference) { this.reference = reference; }
 
         public override string getNomClasseFille() { return "stock.BonLigne"; }
         public override string getLiaisonFille() { return "id_bon"; }

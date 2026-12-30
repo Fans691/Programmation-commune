@@ -219,7 +219,6 @@ export const CommandeFiche = pageFiche({
         ordre: 'date_facture, id',
         colonnes: {
           numero: 'N°',
-          reference: 'Facture du fournisseur',
           date_facture: 'Date',
           montant_ttc: 'Montant TTC',
           montant_reste: 'Reste à payer',
@@ -241,7 +240,6 @@ const RECEPTION = pageSaisieLignes({
   classe: 'achat.Reception',
   champs: {
     date_bon: { libelle: 'Date de réception', defaut: aujourdhui },
-    reference: 'N° du bon de livraison du fournisseur',
     remarque: 'Remarque (état des articles...)',
   },
   lignes: {
@@ -313,7 +311,6 @@ export const ReceptionListe = pageListe({
     date_bon: 'Date',
     nom_tiers: 'Fournisseur',
     numero_origine: 'Commande ou facture',
-    reference: 'Bon du fournisseur',
     nb_article: 'Articles',
     etat_lib: 'État',
   },

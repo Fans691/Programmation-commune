@@ -11,7 +11,7 @@ namespace achat
 {
     // Reception d'un bon de commande = bon de stock de type RECEPTION (table STOCK_BON) : les articles entrent en stock au
     // prix commande. Une ligne de service se recoit aussi (service fait), sans effet sur le stock.
-    // En une ou plusieurs fois, jamais plus que le reste a recevoir. reference : numero du bon de livraison du fournisseur.
+    // En une ou plusieurs fois, jamais plus que le reste a recevoir.
     public class Reception : Bon
     {
         protected override string[] types() { return new[] { TypeBon.RECEPTION }; }

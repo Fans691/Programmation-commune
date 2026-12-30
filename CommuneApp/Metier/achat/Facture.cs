@@ -13,13 +13,11 @@ using static commerce.Outils;
 namespace achat
 {
     // Facture recue d'un fournisseur (table ACHAT_FACTURE, type FACTURE). Ses avoirs : achat.Avoir.
-    //   reference : numero de la facture chez le fournisseur ; la meme ne s'enregistre pas deux fois (pas de double paiement)
     // Avec bon de commande (id_commande) : elle se valide seulement pour ce qui est recu (service fait).
     // Sans bon de commande (petite depense) : sa validation recoit elle-meme les articles en stock.
     public class Facture : commerce.Facture
     {
         private string id_fournisseur;
-        private string reference;
 
         public Facture() {
             this.setNomTable("ACHAT_FACTURE");
@@ -27,8 +25,6 @@ namespace achat
 
         public virtual string getId_fournisseur() { return id_fournisseur; }
         public virtual void setId_fournisseur(string id_fournisseur) { this.id_fournisseur = id_fournisseur; }
-        public virtual string getReference() { return reference; }
-        public virtual void setReference(string reference) { this.reference = reference; }
 
         public override string getNomClasseFille() { return "achat.FactureLigne"; }
 
@@ -39,13 +35,7 @@ namespace achat
 
         protected override void controlerDocument(Connection c) {
             base.controlerDocument(c);
-            Fournisseur fournisseur = Fournisseur.charger(id_fournisseur, c);
-            if (vide(reference)) throw new Exception("Indiquez le numéro de la facture du fournisseur");
-            reference = reference.Trim();
-            Facture[] doublons = (Facture[]) CGenUtil.rechercher(new Facture(), null, null, c,
-                    " and type_facture = 'FACTURE' and etat > 0 and id_fournisseur = '" + sql(id_fournisseur) + "' and upper(reference) = upper('" + sql(reference) + "')"
-                    + (vide(getId()) ? "" : " and id <> '" + sql(getId()) + "'"));
-            if (doublons.Length > 0) throw new Exception("La facture " + reference + " de " + fournisseur.getNom() + " est déjà enregistrée (" + doublons[0].getNumero() + ")");
+            Fournisseur.charger(id_fournisseur, c);
             if (vide(getId_commande())) return;
             Commande cde = (Commande) new Commande().getById(getId_commande(), null, c);
             if (cde == null || !cde.estValide()) throw new Exception("Seul un bon de commande validé se facture");
@@ -89,7 +79,6 @@ namespace achat
             reception.setId_commune(getId_commune());
             reception.setDate_bon(getDate_facture());
             reception.setId_facture_achat(getId());
-            reception.setReference(reference);
             Bon.creer(reception, recus, u, c);
         }
 
