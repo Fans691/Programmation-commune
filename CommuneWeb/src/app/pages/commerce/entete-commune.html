@@ -1,0 +1,22 @@
+@let c = commune();
+<table>
+  <tr>
+    <td class="admin">
+      @if (c.region) {
+        Faritra {{ c.region }}<br />
+      }
+      @if (c.district) {
+        Distrika {{ c.district }}<br />
+      }
+      Kaominina {{ c.nom }}
+      @for (ligne of remplies(); track $index) {
+        <br /><span style="text-transform: none">{{ ligne }}</span>
+      }
+    </td>
+    <td class="rep">
+      <b>REPOBLIKAN'I MADAGASIKARA</b><br />
+      <i>Fitiavana – Tanindrazana – Fandrosoana</i>
+      <span class="trait"></span>
+    </td>
+  </tr>
+</table>

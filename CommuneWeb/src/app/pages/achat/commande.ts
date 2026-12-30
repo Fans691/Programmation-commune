@@ -2,16 +2,15 @@
 
 import {
   ChampLigne,
-  Enfant,
-  ParamsPage,
   annulation,
   apj,
   ariary,
+  attention,
   aujourdhui,
   bouton,
   choix,
-  el,
-  formulaireLignes,
+  contenu,
+  info,
   intervalle,
   liste,
   nombre,
@@ -20,11 +19,12 @@ import {
   pageFiche,
   pageListe,
   pageSaisieLignes,
-  titre,
+  succes,
   validation,
 } from '../../apj';
-import { ARTICLE_ACHETE, COMMUNE, MONTANT_TTC, PRIX, brouillon, quantite, tableauArticles, totaux, valide } from '../commerce/commun';
+import { ARTICLE_ACHETE, COMMUNE, MONTANT_TTC, PRIX, brouillon, quantite, totaux, valide } from '../commerce/commun';
 import { documentImprime } from '../commerce/document';
+import { TableauArticles } from '../commerce/tableau-articles';
 
 /** Liste des fournisseurs actifs. */
 export const FOURNISSEUR = liste('Fournisseur', 'achat.Fournisseur', 'nom', { criteres: { eq_actif: 1 } });
@@ -113,18 +113,19 @@ export const CommandeSaisie = pageSaisieLignes({
 });
 
 /** Onglet « Articles » : commande, recu, facture. */
-async function Articles(id: string): Promise<Enfant> {
-  const lignes = await apj.tout('achat.CommandeLigneLib', { eq_id_commande: id, ordre: 'id' });
-  return el('div.box-body', tableauArticles(lignes, { quantite_recue: 'Reçu', quantite_facturee: 'Facturé' }));
-}
+const articles = contenu(TableauArticles, async (id) => ({
+  lignes: await apj.tout('achat.CommandeLigneLib', { eq_id_commande: id, ordre: 'id' }),
+  suivi: { quantite_recue: 'Reçu', quantite_facturee: 'Facturé' },
+}));
 
-async function DocumentCommande(id: string): Promise<Enfant> {
+/** Onglet « Document (impression) » : bon de commande. */
+const documentCommande = documentImprime(async (id) => {
   const [{ objet: d }, lignes] = await Promise.all([
     apj.objet('achat.CommandeLib', id),
     apj.tout('achat.CommandeLigneLib', { eq_id_commande: id, ordre: 'id' }),
   ]);
   const { objet: f } = await apj.objet('achat.Fournisseur', d.id_fournisseur);
-  return documentImprime({
+  return {
     titre: 'BON DE COMMANDE',
     numero: d.numero,
     id_commune: d.id_commune,
@@ -139,27 +140,24 @@ async function DocumentCommande(id: string): Promise<Enfant> {
     remarque: d.remarque,
     signatures: ['Le fournisseur', 'Le Maire'],
     filigrane: d.etat === 1 ? 'BROUILLON' : d.etat === 0 ? 'ANNULÉ' : null,
-  });
-}
+  };
+});
 
 /** achat/commande-fiche : validation, receptions, factures. */
 export const CommandeFiche = pageFiche({
   titre: (d) => 'Bon de commande ' + d.numero,
   classe: 'achat.CommandeLib',
   retour: 'achat/commande-liste',
-  bandeau: (d) => {
+  message: (d) => {
     if (brouillon(d))
-      return el(
-        'div.alert.alert-warning',
-        'Brouillon de ',
-        el('b', ariary(d.montant_ttc)),
-        '. Validez le bon avant de l’envoyer au fournisseur ; il ne sera plus modifiable.',
+      return attention(
+        `Brouillon de **${ariary(d.montant_ttc)}**. Validez le bon avant de l’envoyer au fournisseur ; il ne sera plus modifiable.`,
       );
-    if (!valide(d)) return el('div.alert.alert-warning', 'Bon de commande annulé.');
+    if (!valide(d)) return attention('Bon de commande annulé.');
     if (d.reste_a_recevoir > 0)
-      return el('div.alert.alert-info', 'Commande en attente de réception : enregistrez chaque livraison du fournisseur, même partielle.');
-    if (d.reste_a_facturer > 0) return el('div.alert.alert-info', 'Tout est reçu. Il reste à enregistrer la facture du fournisseur.');
-    return el('div.alert.alert-success', 'Commande reçue et facturée.');
+      return info('Commande en attente de réception : enregistrez chaque livraison du fournisseur, même partielle.');
+    if (d.reste_a_facturer > 0) return info('Tout est reçu. Il reste à enregistrer la facture du fournisseur.');
+    return succes('Commande reçue et facturée.');
   },
   champs: {
     nom_fournisseur: 'Fournisseur',
@@ -196,7 +194,7 @@ export const CommandeFiche = pageFiche({
     { ...bouton('Réceptionner', 'achat/reception-saisie', (d) => ({ id_commande: d.id })), si: (d) => valide(d) && d.reste_a_recevoir > 0 },
   ],
   onglets: [
-    onglet('articles', 'Articles', Articles),
+    onglet('articles', 'Articles', articles),
     onglet(
       'receptions',
       'Réceptions',
@@ -229,37 +227,45 @@ export const CommandeFiche = pageFiche({
         vide: 'Aucune facture',
       }),
     ),
-    onglet('document', 'Document (impression)', DocumentCommande),
+    onglet('document', 'Document (impression)', documentCommande),
   ],
 });
 
 // ===================== reception =====================
 
-const RECEPTION = pageSaisieLignes({
-  titre: '',
-  classe: 'achat.Reception',
-  champs: {
-    date_bon: { libelle: 'Date de réception', defaut: aujourdhui },
-    remarque: 'Remarque (état des articles...)',
-  },
-  lignes: {
-    titre: 'Articles reçus',
-    classe: 'stock.BonLigne',
-    liaison: 'id_bon',
-    fixes: true,
-    requis: 'quantite',
+/** achat/reception-saisie : reception de tout ou partie d'un bon de commande (?id_commande=). */
+export const ReceptionSaisie = pageSaisieLignes(async ({ id_commande }) => {
+  const [{ objet: d }, lignes] = await Promise.all([
+    apj.objet('achat.CommandeLib', id_commande),
+    apj.tout('achat.CommandeLigneLib', { eq_id_commande: id_commande, ordre: 'id' }),
+  ]);
+  return {
+    titre: 'Réception du bon de commande ' + d.numero,
+    precedent: { page: 'achat/commande-fiche', params: { id: d.id } },
+    message: info(
+      `Fournisseur : **${d.nom_fournisseur}**. Saisissez ce qui est réellement reçu : les articles entrent en stock. Pour un service, la réception atteste que le travail est fait.`,
+    ),
+    classe: 'achat.Reception',
     champs: {
-      designation: { libelle: 'Article', saisie: 'affiche' },
-      commande: { libelle: 'Commandé', saisie: 'affiche' },
-      quantite_recue: { libelle: 'Déjà reçu', saisie: 'affiche' },
-      reste: { libelle: 'Reste à recevoir', saisie: 'affiche' },
-      quantite: { libelle: 'Quantité reçue', largeur: '15%' },
+      date_bon: { libelle: 'Date de réception', defaut: aujourdhui },
+      remarque: 'Remarque (état des articles...)',
     },
-  },
-  depart: async (p) => {
-    const lignes = await apj.tout('achat.CommandeLigneLib', { eq_id_commande: p['id_commande'], ordre: 'id' });
-    return {
-      entete: { id_commande_achat: p['id_commande'] },
+    lignes: {
+      titre: 'Articles reçus',
+      classe: 'stock.BonLigne',
+      liaison: 'id_bon',
+      fixes: true,
+      requis: 'quantite',
+      champs: {
+        designation: { libelle: 'Article', saisie: 'affiche' },
+        commande: { libelle: 'Commandé', saisie: 'affiche' },
+        quantite_recue: { libelle: 'Déjà reçu', saisie: 'affiche' },
+        reste: { libelle: 'Reste à recevoir', saisie: 'affiche' },
+        quantite: { libelle: 'Quantité reçue', largeur: '15%' },
+      },
+    },
+    depart: () => ({
+      entete: { id_commande_achat: d.id },
       lignes: lignes
         .filter((l) => l.reste_a_recevoir > 0)
         .map((l) => ({
@@ -271,25 +277,10 @@ const RECEPTION = pageSaisieLignes({
           reste: nombre(l.reste_a_recevoir),
           quantite: l.reste_a_recevoir,
         })),
-    };
-  },
-  retour: 'stock/bon-fiche',
+    }),
+    retour: 'stock/bon-fiche',
+  };
 });
-
-/** achat/reception-saisie : reception de tout ou partie d'un bon de commande (?id_commande=). */
-export async function ReceptionSaisie(p: ParamsPage): Promise<Enfant> {
-  const { objet: d } = await apj.objet('achat.CommandeLib', p['id_commande'] ?? '');
-  return [
-    titre('Réception du bon de commande ' + d.numero, 'achat/commande-fiche', { id: d.id }),
-    el(
-      'div.alert.alert-info',
-      'Fournisseur : ',
-      el('b', d.nom_fournisseur),
-      '. Saisissez ce qui est réellement reçu : les articles entrent en stock. Pour un service, la réception atteste que le travail est fait.',
-    ),
-    await formulaireLignes(RECEPTION, undefined, p),
-  ];
-}
 
 /** achat/reception-liste : bons de reception (vue STOCK_BON_LIB). */
 export const ReceptionListe = pageListe({

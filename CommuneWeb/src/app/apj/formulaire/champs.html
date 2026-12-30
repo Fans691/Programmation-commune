@@ -1,0 +1,31 @@
+@for (c of champs(); track c.nom) {
+  <div class="form-input">
+    <label class="input-label" [for]="c.nom">{{ c.libelle }}</label>
+    <span class="d-flex gap-2">
+      @switch (c.saisie) {
+        @case ('liste') {
+          <select class="form-control" [id]="c.nom" [name]="c.nom" [(ngModel)]="valeurs()[c.nom]">
+            @if (c.estVide) {
+              <option value="">{{ c.libelleVide }}</option>
+            }
+            @if (absentes()[c.nom]; as valeur) {
+              <option [value]="valeur">{{ valeur }} (valeur actuelle)</option>
+            }
+            @for (o of c.options; track o.valeur) {
+              <option [value]="o.valeur">{{ o.libelle }}</option>
+            }
+          </select>
+        }
+        @case ('date') {
+          <input type="date" class="form-control" [id]="c.nom" [name]="c.nom" [(ngModel)]="valeurs()[c.nom]" />
+        }
+        @case ('zone') {
+          <textarea rows="3" class="form-control" [id]="c.nom" [name]="c.nom" [(ngModel)]="valeurs()[c.nom]"></textarea>
+        }
+        @default {
+          <input type="text" class="form-control" [id]="c.nom" [name]="c.nom" [(ngModel)]="valeurs()[c.nom]" />
+        }
+      }
+    </span>
+  </div>
+}

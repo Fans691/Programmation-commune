@@ -1,0 +1,4 @@
+@if (retour(); as page) {
+  <a [routerLink]="'/' + page" [queryParams]="params()"><i class="material-symbols-rounded" title="Retour">chevron_left</i></a>
+}
+<ng-content />

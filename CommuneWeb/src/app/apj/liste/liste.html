@@ -1,0 +1,179 @@
+@if (resultat(); as r) {
+  <!-- barre d'outils -->
+  @if (outils()) {
+    <form (ngSubmit)="chercher(motscles.value)">
+      <div class="d-flex gap-2 w-100" style="justify-content: space-between; flex-wrap: wrap">
+        <div class="d-flex">
+          @if (criteres()?.length) {
+            <button type="button" class="btn-secondary btn-bg-white btn btn-small btn-filtre" (click)="fenetre.set('filtre')">
+              <i class="material-symbols-rounded">filter_alt</i> Filtre <span class="filtre-nb">{{ nbFiltres() }}</span>
+            </button>
+            <span class="separator"></span>
+          }
+          <button type="button" class="btn-secondary btn-bg-white btn btn-small" (click)="fenetre.set('colonnes')">
+            <i class="material-symbols-rounded">view_column</i> Réorganiser
+          </button>
+        </div>
+        <div class="d-flex gap-2" style="flex-wrap: wrap">
+          <button type="button" class="btn-secondary btn-bg-white btn btn-small filtre-btn" (click)="fenetre.set('export')">
+            <i class="material-symbols-rounded">file_export</i> Exporter
+          </button>
+        </div>
+      </div>
+      <br />
+      <div class="mots-cless">
+        <div class="label-motsclesss"><label class="input-label" for="motsclesss">Recherche par mots-clés</label></div>
+        <div class="input-motsclesss" style="display: -webkit-inline-box">
+          <input
+            #motscles
+            id="motsclesss"
+            type="text"
+            class="form-control"
+            style="height: 100%; margin-right: 8px"
+            [value]="etat().motscles"
+          />
+          <button type="submit" class="btn btn-secondary btn-small btn-bg-white"><i class="material-symbols-rounded">search</i></button>
+        </div>
+      </div>
+    </form>
+  }
+
+  <!-- fenetres -->
+  @switch (fenetre()) {
+    @case ('filtre') {
+      <apj-fenetre-filtre
+        [champs]="criteres() ?? []"
+        [types]="types()"
+        [appliques]="etat().appliques"
+        (filtrer)="filtrer($event)"
+        (fermer)="fenetre.set('')"
+      />
+    }
+    @case ('colonnes') {
+      <apj-fenetre-colonnes [champs]="tousChamps()" [actuel]="choixActuel()" (afficher)="reorganiser($event)" (fermer)="fenetre.set('')" />
+    }
+    @case ('export') {
+      <apj-fenetre-export [preparer]="preparerExport" (fermer)="fenetre.set('')" />
+    }
+  }
+
+  <!-- recapitulation : nombre de lignes et totaux de toute la recherche -->
+  @if (recap()) {
+    <div class="col-md-12 nopadding">
+      <div class="box-solid table-container recap-table">
+        <div>
+          <h3 class="box-title cardtitle h520pxSemibold" align="left"><span>Récapitulation</span></h3>
+        </div>
+        <div class="box-body table-responsive no-padding">
+          <table class="table table-hover table-striped" style="margin-bottom: 0" width="100%" border="0" align="center">
+            <thead>
+              <tr class="head">
+                <th class="contenuetable" align="center" valign="top" style="background-color: #ffffff"></th>
+                <th class="contenuetable" align="center" valign="top" style="background-color: #ffffff">Nombre</th>
+                @for (somme of sommes(); track somme[0]) {
+                  <th class="contenuetable" align="center" valign="top" style="background-color: #ffffff">{{ somme[1] }}</th>
+                }
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="height: 45px">
+                <td class="contenuetable" align="left">Total</td>
+                <td class="contenuetable" align="left">{{ r.total | nombre }}</td>
+                @for (somme of sommes(); track somme[0]) {
+                  <td class="contenuetable" align="left">{{ r.sommes[somme[0]] ?? 0 | nombre }}</td>
+                }
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <br />
+  }
+
+  <!-- lignes -->
+  @if (r.lignes.length === 0 && vide()) {
+    <div class="text-center">
+      <h4>{{ vide() }}</h4>
+    </div>
+  } @else {
+    <div class="col-md-12 nopadding">
+      <div class="box table-box" [class.expand]="etendu()">
+        <div class="box-body table-responsive no-padding">
+          <div class="scroll-table-container">
+            <table id="table-apj" class="table table-hover table-striped" style="margin-bottom: 0" width="100%" border="0" align="center">
+              <thead>
+                <tr class="head">
+                  @for (c of colonnes(); track c.nom) {
+                    <th class="contenuetable" [attr.width]="largeur()" align="center" valign="top">
+                      <a href="#" (click)="$event.preventDefault(); trier(c.nom)">
+                        <span>{{ c.libelle }}</span>
+                        <i
+                          class="material-symbols-rounded"
+                          style="font-size: 16px; color: var(--Text-primary); font-weight: 400; margin-left: var(--Bases-4-space-1, 4px)"
+                          >expand_all</i
+                        >
+                      </a>
+                    </th>
+                  }
+                </tr>
+              </thead>
+              <tbody>
+                @for (rangee of rangees(); track $index) {
+                  <tr style="height: 45px">
+                    @for (valeur of rangee; track $index) {
+                      <td class="contenuetable" [attr.width]="largeur()" align="left" [apj-valeur]="valeur"></td>
+                    }
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- pagination -->
+  @if (pagination()) {
+    @let page = etat().page;
+    <div class="pagination-bas-page">
+      <label class="apj-npp-control">
+        <span class="apj-npp-label">Résultats par page</span>
+        <select #npp class="apj-npp-select" aria-label="Nombre de résultats par page" (change)="changerNpp(npp.value)">
+          @for (n of choixNpp; track n) {
+            <option [value]="n" [selected]="n === etat().npp">{{ n }}</option>
+          }
+        </select>
+      </label>
+      <h3 class="Body12pxRegular pagination-title m-0">{{ r.lignes.length }} résultats sur {{ r.total }}</h3>
+      <nav aria-label="Page navigation">
+        <ul class="pagination">
+          <li>
+            <span class="page-link btn btn-secondary btn-small">
+              <span class="apj-page-state-label">Page: </span>{{ page }}<span class="apj-page-state-separator"> sur </span>{{ nbPages() }}
+            </span>
+          </li>
+          <li class="page-item" [class.disabled]="page <= 1">
+            <a href="#" class="page-link btn btn-secondary btn-small" (click)="$event.preventDefault(); allerPage(page - 1)">
+              <i class="material-symbols-rounded">chevron_left</i>
+            </a>
+          </li>
+          <li class="page-item" [class.disabled]="page >= nbPages()">
+            <a href="#" class="page-link btn btn-secondary btn-small" (click)="$event.preventDefault(); allerPage(page + 1)">
+              <i class="material-symbols-rounded">chevron_right</i>
+            </a>
+          </li>
+          <li class="apj-expand-page-item">
+            <button type="button" class="page-link btn btn-secondary btn-small" (click)="etendu.set(!etendu())">
+              <i class="expand-icon material-symbols-rounded">{{ etendu() ? 'unfold_less' : 'unfold_more' }}</i>
+            </button>
+          </li>
+        </ul>
+      </nav>
+    </div>
+  }
+  @if (aide() && r.lignes.length > 0) {
+    <p class="help-block">{{ aide() }}</p>
+  }
+}

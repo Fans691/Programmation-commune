@@ -1,0 +1,10 @@
+@if (d(); as d) {
+  <apj-messages [messages]="d.messages" />
+  <apj-boutons class="btn-toolbar" [boutons]="d.boutons" />
+  <h4>Factures</h4>
+  <table [apj-tableau]="factures" [lignes]="d.factures" vide="Aucune facture" condense></table>
+  <h4>Devis et commandes</h4>
+  <table [apj-tableau]="devis" [lignes]="d.devis" vide="Aucun devis" condense></table>
+  <h4>Relevé de compte</h4>
+  <apj-releve [cote]="vente" [id]="id()" />
+}

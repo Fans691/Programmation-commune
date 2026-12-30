@@ -1,0 +1,18 @@
+@for (m of affiches(); track $index) {
+  <div [class]="'alert alert-' + m.style">
+    @for (ligne of m.lignes; track $index) {
+      <div>
+        @for (morceau of ligne; track $index) {
+          @if (morceau.gras) {
+            <b [textContent]="morceau.texte"></b>
+          } @else {
+            <span [textContent]="morceau.texte"></span>
+          }
+        }
+        @if ($last && m.lien) {
+          <a href="#" (click)="$event.preventDefault(); m.action?.()">{{ m.lien }}</a>
+        }
+      </div>
+    }
+  </div>
+}

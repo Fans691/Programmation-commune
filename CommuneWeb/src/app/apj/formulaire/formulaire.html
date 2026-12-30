@@ -1,0 +1,13 @@
+@if (formulaire(); as f) {
+  <form [attr.name]="description().nomtable" (ngSubmit)="enregistrer()">
+    <div class="col-md-12 cardradius">
+      <apj-champs [champs]="f.rendus" [valeurs]="valeurs()" />
+      <div class="box-footer borderless nopadding" style="margin-top: 1rem">
+        <button type="submit" class="btn btn-primary pull-right" style="margin-right: 0" [disabled]="envoi.enCours()">Enregistrer</button>
+        <button type="button" class="btn btn-secondary pull-right" style="margin-right: 15px" (click)="reinitialiser()">
+          Réinitialiser
+        </button>
+      </div>
+    </div>
+  </form>
+}

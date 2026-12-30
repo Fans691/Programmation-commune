@@ -1,14 +1,9 @@
-// Blocs des pages d'analyse (budget, ventes, achats, tresorerie) : lignes regroupees par libelle ou par mois, tableau de
-// repartition avec barres, graphique par mois (Chart.js du gabarit).
+// Calculs des pages d'analyse (budget, ventes, achats, tresorerie) : lignes regroupees par libelle ou par mois. Affiches par
+// <table [apj-repartition]="..."> (tableau avec barres) et <apj-graphique-mois [series]="..."> (blocs/).
 
-import { ariary, nombre } from './format';
-import { el } from './html';
-import { apresAffichage, enQuittant } from './routeur';
 import { Ligne } from './types';
-import { chargerScript } from '../layout/feuilles';
 
 const MOIS = ['Janv.', 'Févr.', 'Mars', 'Avr.', 'Mai', 'Juin', 'Juil.', 'Août', 'Sept.', 'Oct.', 'Nov.', 'Déc.'];
-const PART = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
 
 /** Groupe de lignes : libelles (mois, type, client...), nombre de lignes, montant total. */
 export interface Groupe {
@@ -91,82 +86,9 @@ function moisDe(d: string | null | undefined): [number, number] | null {
   return mois >= 1 && mois <= 12 ? [Number(m[3]), mois] : null;
 }
 
-/** Tableau de repartition : premieres colonnes, nombre, montant, part du total, barre de progression. */
-export function repartition(r: Repartition, style?: string): HTMLElement {
-  // montant le plus eleve : barre pleine
-  const max = Math.max(0, ...r.lignes.map((g) => g.montant));
-  const pourcent = (montant: number) => (max <= 0 ? 0 : Math.round((Math.max(0, montant) / max) * 100));
-  const avecPart = r.total !== undefined;
-  const part = (montant: number) => (!r.total || r.total <= 0 ? '' : PART.format((montant * 100) / r.total) + ' %');
-  return el(
-    'table.table.table-striped.table-bordered.table-condensed',
-    { style },
-    el(
-      'thead',
-      el(
-        'tr',
-        r.colonnes.map((c) => el('th', c)),
-        r.nb && el('th.text-right', r.nb),
-        el('th.text-right', r.titreMontant ?? 'Entrées'),
-        avecPart && el('th.text-right', 'Part'),
-        el('th', { style: 'width: ' + r.largeur + ';' }),
-      ),
-    ),
-    el(
-      'tbody',
-      r.lignes.map((g) =>
-        el(
-          'tr',
-          g.libelles.map((v) => el('td', v)),
-          r.nb && el('td.text-right', nombre(g.nb)),
-          el('td.text-right', ariary(g.montant)),
-          avecPart && el('td.text-right', part(g.montant)),
-          el(
-            'td',
-            el(
-              'div.progress.progress-xs',
-              { style: 'margin:4px 0 0 0' },
-              el('div.progress-bar', { class: r.barre, style: 'width: ' + pourcent(g.montant) + '%;' }),
-            ),
-          ),
-        ),
-      ),
-      r.lignes.length === 0 && r.vide && el('tr', el('td', { colspan: r.colonnes.length + (r.nb ? 1 : 0) + (avecPart ? 3 : 2) }, r.vide)),
-    ),
-  );
-}
-
-/** Chart.js du gabarit (/dist/js/chart.js, charge par graphiqueMois). */
-declare const Chart: any;
-
 /** Serie d'un graphique : titre, couleur, montants par mois (parMois). */
 export interface Serie {
   titre: string;
   couleur: string;
   mois: Groupe[];
-}
-
-/** Graphique en barres par mois, une couleur par serie (260 px de haut) : await graphiqueMois([{ titre: 'Entrées (Ar)', ... }]). */
-export async function graphiqueMois(series: Serie[]): Promise<HTMLElement> {
-  await chargerScript('/dist/js/chart.js');
-  const dessin = el('canvas') as HTMLCanvasElement;
-  // cree une fois la page a l'ecran (il lui faut sa taille reelle), libere quand on la quitte
-  apresAffichage(() => {
-    if (typeof Chart === 'undefined') return;
-    const chart = new Chart(dessin, {
-      type: 'bar',
-      data: {
-        labels: series[0].mois.map((m) => m.libelles[0]),
-        datasets: series.map((s) => ({ label: s.titre, backgroundColor: s.couleur, data: s.mois.map((m) => Math.trunc(m.montant)) })),
-      },
-      options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: { legend: { display: series.length > 1 } },
-        scales: { y: { beginAtZero: true } },
-      },
-    });
-    enQuittant(() => chart.destroy());
-  });
-  return el('div', { style: 'position:relative;height:260px' }, dessin);
 }

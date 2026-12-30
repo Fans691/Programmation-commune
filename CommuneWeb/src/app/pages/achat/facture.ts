@@ -2,16 +2,15 @@
 
 import {
   ChampLigne,
-  Enfant,
   Ligne,
-  ParamsPage,
   apj,
   ariary,
+  attention,
   aujourdhui,
   bouton,
   choix,
-  el,
-  formulaireLignes,
+  contenu,
+  info,
   intervalle,
   nombre,
   onglet,
@@ -19,7 +18,6 @@ import {
   pageFiche,
   pageListe,
   pageSaisieLignes,
-  titre,
   validation,
 } from '../../apj';
 import {
@@ -28,16 +26,16 @@ import {
   COMMUNE,
   MONTANT_TTC,
   PRIX,
-  bandeauFacture,
   brouillon,
+  messageFacture,
   montantTtc,
   ongletPaiements,
   pagePaiement,
   pageReglement,
-  tableauArticles,
   totaux,
   valide,
 } from '../commerce/commun';
+import { TableauArticles } from '../commerce/tableau-articles';
 import { LIGNES_AVOIR, ligneAvoir } from '../vente/facture';
 import { FOURNISSEUR } from './commande';
 
@@ -133,46 +131,31 @@ export const FactureSaisie = pageSaisieLignes({
 });
 
 /** Onglet « Articles » : lignes de la facture, avec l'ecart de prix par rapport au bon de commande. */
-async function Articles(id: string): Promise<Enfant> {
+const articles = contenu(TableauArticles, async (id) => {
   const lignes = await apj.tout('achat.FactureLigneLib', { eq_id_facture: id, ordre: 'id' });
-  const ecarts = lignes.filter((l) => l.ecart_prix !== 0 && l.type_facture === 'FACTURE');
-  const suivi: Record<string, string> =
-    lignes[0]?.etat === 11 && lignes[0]?.type_facture === 'FACTURE' ? { quantite_avoir: 'Repris (avoir)' } : {};
-  return el(
-    'div.box-body',
-    ecarts.length > 0 &&
-      el(
-        'div.alert.alert-warning',
-        'Prix différent du bon de commande : ',
-        ecarts
-          .map(
-            (l) =>
-              `${l.designation} facturé ${ariary(l.prix_unitaire)}, commandé ${ariary(l.prix_commande)} (${l.ecart_prix > 0 ? '+' : ''}${nombre(l.ecart_prix)} Ar)`,
-          )
-          .join(' ; '),
-        '.',
-      ),
-    tableauArticles(lignes, suivi),
-  );
-}
+  const facture = lignes[0]?.type_facture === 'FACTURE';
+  const ecarts = lignes
+    .filter((l) => facture && l.ecart_prix !== 0)
+    .map((l) => {
+      const ecart = (l.ecart_prix > 0 ? '+' : '') + nombre(l.ecart_prix);
+      return `${l.designation} facturé ${ariary(l.prix_unitaire)}, commandé ${ariary(l.prix_commande)} (${ecart} Ar)`;
+    });
+  const suivi: Record<string, string> = facture && valide(lignes[0]) ? { quantite_avoir: 'Repris (avoir)' } : {};
+  return { lignes, suivi, message: ecarts.length > 0 && attention(`Prix différent du bon de commande : ${ecarts.join(' ; ')}.`) };
+});
 
 /** achat/facture-fiche : validation, paiement, avoir. */
 export const FactureFiche = pageFiche({
   titre: (f) => 'Facture fournisseur ' + f.numero,
   classe: 'achat.FactureLib',
   retour: 'achat/facture-liste',
-  bandeau: (f) =>
-    brouillon(f)
-      ? el(
-          'div.alert.alert-warning',
-          'Brouillon de ',
-          el('b', ariary(f.montant_ttc)),
-          '. ',
-          f.id_commande
-            ? 'La validation vérifie que tout ce qui est facturé est reçu.'
-            : 'Facture sans bon de commande : sa validation fait entrer les articles en stock.',
-        )
-      : bandeauFacture(ACHAT, f),
+  message: (f) => {
+    if (!brouillon(f)) return messageFacture(ACHAT, f);
+    const suite = f.id_commande
+      ? 'La validation vérifie que tout ce qui est facturé est reçu.'
+      : 'Facture sans bon de commande : sa validation fait entrer les articles en stock.';
+    return attention(`Brouillon de **${ariary(f.montant_ttc)}**. ${suite}`);
+  },
   champs: {
     nom_fournisseur: 'Fournisseur',
     nom_commune: 'Commune',
@@ -204,7 +187,7 @@ export const FactureFiche = pageFiche({
     { ...bouton('Payer', 'achat/paiement-saisie', (f) => ({ id_facture: f.id })), si: (f) => f.montant_reste > 0 },
   ],
   onglets: [
-    onglet('articles', 'Articles', Articles),
+    onglet('articles', 'Articles', articles),
     onglet('paiements', 'Paiements', ongletPaiements(ACHAT)),
     onglet(
       'avoirs',
@@ -236,60 +219,53 @@ export const FactureFiche = pageFiche({
 });
 
 /** achat/paiement-saisie : paiement ou remboursement recu d'une facture (?id_facture=). */
-export const PaiementSaisie = (p: ParamsPage) => pagePaiement(ACHAT, p);
+export const PaiementSaisie = pagePaiement(ACHAT);
 
 /** achat/reglement : un versement pour plusieurs factures d'un fournisseur (?id=). */
-export const Reglement = (p: ParamsPage) => pageReglement(ACHAT, p);
+export const Reglement = pageReglement(ACHAT);
 
 // ===================== avoir =====================
 
-const AVOIR = pageSaisieLignes({
-  titre: '',
-  classe: 'achat.Avoir',
-  champs: {
-    date_facture: { libelle: "Date de l'avoir", defaut: aujourdhui },
-    retour_stock: {
-      ...choix(
-        'Articles',
-        ['1', 'Rendus au fournisseur : ils sortent du stock'],
-        ['0', 'Gardés par la commune (erreur de prix, geste commercial)'],
-      ),
-      defaut: '1',
-    },
-    remarque: 'Motif (obligatoire)',
-  },
-  lignes: {
-    titre: 'Articles repris',
-    classe: 'achat.FactureLigne',
-    liaison: 'id_facture',
-    fixes: true,
-    requis: 'quantite',
-    champs: LIGNES_AVOIR,
-    calculs: { montant: MONTANT_TTC },
-    totaux: (lignes) => [["Montant de l'avoir", ariary(lignes.reduce((s, l) => s + montantTtc(l), 0))]],
-  },
-  depart: async (p) => {
-    const lignes = await apj.tout('achat.FactureLigneLib', { eq_id_facture: p['id_facture'], ordre: 'id' });
-    return { entete: { id_facture_origine: p['id_facture'] }, lignes: lignes.filter((l) => l.reste_avoir > 0).map(ligneAvoir) };
-  },
-  question: 'Enregistrer cet avoir ? Il est définitif et ne se modifie plus.',
-  retour: 'achat/avoir-fiche',
-});
-
 /** achat/avoir-saisie : avoir recu sur une facture validee (?id_facture=). */
-export async function AvoirSaisie(p: ParamsPage): Promise<Enfant> {
-  const { objet: f } = await apj.objet('achat.FactureLib', p['id_facture'] ?? '');
-  return [
-    titre('Avoir sur la facture ' + f.numero, 'achat/facture-fiche', { id: f.id }),
-    el(
-      'div.alert.alert-info',
-      'Fournisseur : ',
-      el('b', f.nom_fournisseur),
-      `, reste à payer ${ariary(f.montant_reste)}. L'avoir diminue ce que la commune doit ; si la facture est déjà payée, le fournisseur rembourse ou l'avoir sert à payer une autre de ses factures.`,
+export const AvoirSaisie = pageSaisieLignes(async ({ id_facture }) => {
+  const [{ objet: f }, lignes] = await Promise.all([
+    apj.objet('achat.FactureLib', id_facture),
+    apj.tout('achat.FactureLigneLib', { eq_id_facture: id_facture, ordre: 'id' }),
+  ]);
+  return {
+    titre: 'Avoir sur la facture ' + f.numero,
+    precedent: { page: 'achat/facture-fiche', params: { id: f.id } },
+    message: info(
+      `Fournisseur : **${f.nom_fournisseur}**, reste à payer ${ariary(f.montant_reste)}. L'avoir diminue ce que la commune doit ; si la facture est déjà payée, le fournisseur rembourse ou l'avoir sert à payer une autre de ses factures.`,
     ),
-    await formulaireLignes(AVOIR, undefined, p),
-  ];
-}
+    classe: 'achat.Avoir',
+    champs: {
+      date_facture: { libelle: "Date de l'avoir", defaut: aujourdhui },
+      retour_stock: {
+        ...choix(
+          'Articles',
+          ['1', 'Rendus au fournisseur : ils sortent du stock'],
+          ['0', 'Gardés par la commune (erreur de prix, geste commercial)'],
+        ),
+        defaut: '1',
+      },
+      remarque: 'Motif (obligatoire)',
+    },
+    lignes: {
+      titre: 'Articles repris',
+      classe: 'achat.FactureLigne',
+      liaison: 'id_facture',
+      fixes: true,
+      requis: 'quantite',
+      champs: LIGNES_AVOIR,
+      calculs: { montant: MONTANT_TTC },
+      totaux: (lignes) => [["Montant de l'avoir", ariary(lignes.reduce((s, l) => s + montantTtc(l), 0))]],
+    },
+    depart: () => ({ entete: { id_facture_origine: f.id }, lignes: lignes.filter((l) => l.reste_avoir > 0).map(ligneAvoir) }),
+    question: 'Enregistrer cet avoir ? Il est définitif et ne se modifie plus.',
+    retour: 'achat/avoir-fiche',
+  };
+});
 
 /** achat/avoir-liste : avoirs des fournisseurs. */
 export const AvoirListe = pageListe({
@@ -339,5 +315,5 @@ export const AvoirFiche = pageFiche({
     numero_origine: { page: 'achat/facture-fiche', valeur: 'id_facture_origine' },
   },
   boutons: [{ ...bouton('Voir la facture', 'achat/facture-fiche', (a) => ({ id: a.id_facture_origine })), style: 'secondary' }],
-  onglets: [onglet('articles', 'Articles repris', Articles)],
+  onglets: [onglet('articles', 'Articles repris', articles)],
 });

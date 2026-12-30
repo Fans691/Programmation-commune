@@ -1,0 +1,8 @@
+@for (l of lignes(); track l.nom) {
+  <div class="fiche-details" style="margin-bottom: 15px">
+    <div class="left">
+      <span class="fiche-label Body14pxRegular">{{ l.libelle }}</span>
+    </div>
+    <div><span class="h617pxSemibold fiche-details" [apj-valeur]="l.valeur"></span></div>
+  </div>
+}

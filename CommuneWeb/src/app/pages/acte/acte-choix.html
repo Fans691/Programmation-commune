@@ -1,0 +1,32 @@
+@if (types(); as types) {
+  <h1 apj-titre>Nouvel acte : choisissez le type</h1>
+  <apj-cadre>
+    <table class="table table-striped table-bordered table-condensed">
+      <thead>
+        <tr>
+          <th>Type d'acte</th>
+          <th>Description</th>
+          <th>Requiert</th>
+          <th class="text-right">Prix</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (t of types; track t.id) {
+          @let params = { id_type_acte: t.id, id_titulaire: id_titulaire() };
+          <tr>
+            <td>
+              <a routerLink="/acte/acte-saisie" [queryParams]="params"
+                ><b>{{ t.nom }}</b></a
+              >
+            </td>
+            <td>{{ t.description }}</td>
+            <td>{{ t.requis }}</td>
+            <td class="text-right" style="white-space: nowrap">{{ t.prix }}</td>
+            <td><a class="btn btn-primary btn-sm" routerLink="/acte/acte-saisie" [queryParams]="params">Créer</a></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </apj-cadre>
+}

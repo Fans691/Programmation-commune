@@ -8,7 +8,7 @@ using Microsoft.AspNetCore.Http.Extensions;
 using Microsoft.Extensions.Hosting;
 
 // Gestion de commune sur le framework APJ-CSharp.
-// Moteur d'affichage : pages ecrites en TypeScript (dossier CommuneWeb, compilees dans wwwroot/app), servies sous /app/.
+// Affichage : application Angular (dossier CommuneWeb, compilee dans wwwroot/app), servie sous /app/.
 // Back-end : servlets JSON du projet (Web/Api, /api/...) qui appellent le framework et les classes metier (Metier/).
 var builder = WebApplication.CreateBuilder(args);
 
@@ -23,7 +23,7 @@ if (JSystem.getProperty("jboss.server.base.dir") == null)
     JSystem.setProperty("jboss.server.base.dir", serveur.Replace('\\', '/'));
 }
 
-// anciennes adresses JSP -> pages du moteur d'affichage : /index.jsp, /pages/module.jsp?but=commune/commune-liste.jsp&id=... -> /app/commune/commune-liste?id=...
+// anciennes adresses JSP -> pages de l'application Angular : /index.jsp, /pages/module.jsp?but=commune/commune-liste.jsp&id=... -> /app/commune/commune-liste?id=...
 app.Use(async (ctx, next) =>
 {
     string chemin = ctx.Request.Path.Value ?? "";
@@ -50,7 +50,7 @@ app.Use(async (ctx, next) =>
     await next();
 });
 
-// fichiers du gabarit (CSS, images...) et du moteur d'affichage ; index.html de l'application jamais en cache
+// fichiers du gabarit (CSS, images...) et de l'application Angular ; index.html de l'application jamais en cache
 app.UseStaticFiles(new StaticFileOptions
 {
     OnPrepareResponse = f =>
@@ -65,10 +65,10 @@ app.UseRouting();
 // servlets et filtres du framework APJ (web-fragment.xml : EncodingFilter, /download, /autocomplete, ...)
 app.UseApjServlets();
 
-// servlets JSON du projet (Web/Api : /api/...) lues par le moteur d'affichage TypeScript
+// servlets JSON du projet (Web/Api : /api/...) lues par l'application Angular
 app.MapAnnotatedServlets(typeof(Program).Assembly);
 
-// pages de l'application (/app/commune/commune-liste...) : toujours index.html, le moteur TypeScript affiche la page de l'adresse
+// pages de l'application (/app/commune/commune-liste...) : toujours index.html, Angular affiche la page de l'adresse
 app.MapFallbackToFile("/app/{**chemin}", "app/index.html", new StaticFileOptions
 {
     OnPrepareResponse = f => f.Context.Response.Headers["Cache-Control"] = "no-cache"

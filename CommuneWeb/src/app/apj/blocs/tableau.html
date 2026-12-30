@@ -1,0 +1,22 @@
+<thead>
+  <tr>
+    @for (c of colonnes(); track c.nom) {
+      <th>{{ c.libelle }}</th>
+    }
+  </tr>
+</thead>
+<tbody>
+  @for (rangee of rangees(); track $index) {
+    <tr>
+      @for (valeur of rangee; track $index) {
+        <td [apj-valeur]="valeur"></td>
+      }
+    </tr>
+  } @empty {
+    @if (vide()) {
+      <tr>
+        <td [attr.colspan]="colonnes().length">{{ vide() }}</td>
+      </tr>
+    }
+  }
+</tbody>

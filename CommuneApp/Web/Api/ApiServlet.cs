@@ -13,7 +13,7 @@ using CGenUtil = bean.CGenUtil;
 namespace CommuneApp.Web.Api
 {
     /// <summary>
-    /// Servlet JSON lue par le moteur d'affichage TypeScript (dossier CommuneWeb). Ce sont des servlets du framework
+    /// Servlet JSON lue par l'application Angular (dossier CommuneWeb). Ce sont des servlets du framework
     /// ([WebServlet] + HttpServlet, comme /autocomplete ou /calendrier-data) : la servlet lit la requete, appelle le
     /// framework (CGenUtil, UserEJB, PageInsert...) ou la classe metier, et renvoie du JSON (JSONObject du framework).
     /// Aucune regle metier ici : elles restent dans les classes de Metier/.

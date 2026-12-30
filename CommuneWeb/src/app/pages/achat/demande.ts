@@ -1,24 +1,23 @@
 // Demandes d'achat des services de la commune : liste, saisie, fiche (approbation, suivi de la commande).
 
 import {
-  Enfant,
   annulation,
-  apj,
   ariary,
+  attention,
   aujourdhui,
   bouton,
   choix,
-  el,
+  info,
   intervalle,
   onglet,
   ongletListe,
   pageFiche,
   pageListe,
   pageSaisieLignes,
-  tableau,
   validation,
 } from '../../apj';
-import { ARTICLE_ACHETE, COMMUNE, brouillon, montantHt, quantite, valide } from '../commerce/commun';
+import { ARTICLE_ACHETE, COMMUNE, brouillon, montantHt, valide } from '../commerce/commun';
+import { ArticlesDemande } from './demande-articles';
 
 /** achat/demande-liste : demandes d'achat (vue ACHAT_DEMANDE_LIB). */
 export const DemandeListe = pageListe({
@@ -83,44 +82,17 @@ export const DemandeSaisie = pageSaisieLignes({
   retour: 'achat/demande-fiche',
 });
 
-/** Onglet « Articles » : demande, deja commande, reste a commander. */
-async function Articles(id: string): Promise<Enfant> {
-  const lignes = await apj.tout('achat.DemandeLigneLib', { eq_id_demande: id, ordre: 'id' });
-  return el(
-    'div.box-body',
-    tableau(
-      {
-        colonnes: {
-          designation: 'Article',
-          demande: 'Demandé',
-          prix_unitaire: 'Prix estimé (Ar)',
-          montant_ht: 'Estimation (Ar)',
-          quantite_commandee: 'Commandé',
-          reste_a_commander: 'Reste à commander',
-        },
-      },
-      lignes.map((l) => ({ ...l, demande: quantite(l) })),
-      { condense: true },
-    ),
-  );
-}
-
 /** achat/demande-fiche : approbation ou refus, puis commande en une ou plusieurs fois. */
 export const DemandeFiche = pageFiche({
   titre: (d) => "Demande d'achat " + d.numero,
   classe: 'achat.DemandeLib',
   retour: 'achat/demande-liste',
-  bandeau: (d) => {
-    if (brouillon(d))
-      return el('div.alert.alert-warning', 'Demande de ', el('b', ariary(d.montant_ht)), ' (estimation) à approuver ou à refuser.');
-    if (valide(d) && d.reste_a_commander > 0) {
-      return el(
-        'div.alert.alert-info',
-        'Demande approuvée : elle se commande en une ou plusieurs fois, chez un ou plusieurs fournisseurs.',
-      );
-    }
-    return null;
-  },
+  message: (d) => [
+    brouillon(d) && attention(`Demande de **${ariary(d.montant_ht)}** (estimation) à approuver ou à refuser.`),
+    valide(d) &&
+      d.reste_a_commander > 0 &&
+      info('Demande approuvée : elle se commande en une ou plusieurs fois, chez un ou plusieurs fournisseurs.'),
+  ],
   champs: {
     objet: 'Objet',
     service_demandeur: 'Service demandeur',
@@ -141,7 +113,7 @@ export const DemandeFiche = pageFiche({
     { ...bouton('Commander', 'achat/commande-saisie', (d) => ({ id_demande: d.id })), si: (d) => valide(d) && d.reste_a_commander > 0 },
   ],
   onglets: [
-    onglet('articles', 'Articles', Articles),
+    onglet('articles', 'Articles', ArticlesDemande),
     onglet(
       'commandes',
       'Bons de commande',

@@ -1,14 +1,15 @@
 // Devis des clients, qui deviennent des commandes une fois confirmes : liste, saisie, fiche.
 
 import {
-  Enfant,
   annulation,
   apj,
   ariary,
+  attention,
   aujourdhui,
   bouton,
   choix,
-  el,
+  contenu,
+  info,
   intervalle,
   onglet,
   ongletListe,
@@ -17,19 +18,9 @@ import {
   pageSaisieLignes,
   validation,
 } from '../../apj';
-import {
-  ARTICLE_VENDU,
-  CLIENT,
-  COMMUNE,
-  FICHE_CLIENT,
-  MONTANT_TTC,
-  PRIX,
-  brouillon,
-  tableauArticles,
-  totaux,
-  valide,
-} from '../commerce/commun';
-import { clientImprime, documentImprime } from '../commerce/document';
+import { ARTICLE_VENDU, CLIENT, COMMUNE, FICHE_CLIENT, MONTANT_TTC, PRIX, brouillon, totaux, valide } from '../commerce/commun';
+import { documentImprime, clientImprime } from '../commerce/document';
+import { TableauArticles } from '../commerce/tableau-articles';
 
 /** vente/commande-liste : devis et commandes (vue VENTE_COMMANDE_LIB). */
 export const CommandeListe = pageListe({
@@ -88,17 +79,18 @@ export const CommandeSaisie = pageSaisieLignes({
 });
 
 /** Onglet « Articles » : ce qui est deja facture. */
-async function Articles(id: string): Promise<Enfant> {
-  const lignes = await apj.tout('vente.CommandeLigneLib', { eq_id_commande: id, ordre: 'id' });
-  return el('div.box-body', tableauArticles(lignes, { quantite_facturee: 'Facturé', reste_a_facturer: 'Reste à facturer' }));
-}
+const articles = contenu(TableauArticles, async (id) => ({
+  lignes: await apj.tout('vente.CommandeLigneLib', { eq_id_commande: id, ordre: 'id' }),
+  suivi: { quantite_facturee: 'Facturé', reste_a_facturer: 'Reste à facturer' },
+}));
 
-async function DocumentCommande(id: string): Promise<Enfant> {
+/** Onglet « Document (impression) » : devis, ou commande une fois confirme. */
+const documentCommande = documentImprime(async (id) => {
   const [{ objet: d }, lignes] = await Promise.all([
     apj.objet('vente.CommandeLib', id),
     apj.tout('vente.CommandeLigneLib', { eq_id_commande: id, ordre: 'id' }),
   ]);
-  return documentImprime({
+  return {
     titre: valide(d) ? 'COMMANDE' : 'DEVIS',
     numero: d.numero,
     id_commune: d.id_commune,
@@ -112,26 +104,19 @@ async function DocumentCommande(id: string): Promise<Enfant> {
     remarque: d.remarque,
     signatures: ['Bon pour accord, le client', 'Pour la commune'],
     filigrane: d.etat === 0 ? 'ANNULÉ' : null,
-  });
-}
+  };
+});
 
 /** vente/commande-fiche : devis ou commande, factures faites a partir d'elle. */
 export const CommandeFiche = pageFiche({
   titre: (d) => (valide(d) ? 'Commande ' : 'Devis ') + d.numero,
   classe: 'vente.CommandeLib',
   retour: 'vente/commande-liste',
-  bandeau: (d) => {
-    if (brouillon(d))
-      return el(
-        'div.alert.alert-info',
-        'Devis de ',
-        el('b', ariary(d.montant_ttc)),
-        '. Une fois accepté par le client, confirmez-le : il devient une commande et se facture.',
-      );
-    if (valide(d) && d.reste_a_facturer > 0)
-      return el('div.alert.alert-warning', 'Commande confirmée, à facturer en une ou plusieurs fois.');
-    return null;
-  },
+  message: (d) => [
+    brouillon(d) &&
+      info(`Devis de **${ariary(d.montant_ttc)}**. Une fois accepté par le client, confirmez-le : il devient une commande et se facture.`),
+    valide(d) && d.reste_a_facturer > 0 && attention('Commande confirmée, à facturer en une ou plusieurs fois.'),
+  ],
   champs: {
     nom_client: 'Client',
     nom_commune: 'Commune',
@@ -157,7 +142,7 @@ export const CommandeFiche = pageFiche({
     { ...bouton('Facturer', 'vente/facture-saisie', (d) => ({ id_commande: d.id })), si: (d) => valide(d) && d.reste_a_facturer > 0 },
   ],
   onglets: [
-    onglet('articles', 'Articles', Articles),
+    onglet('articles', 'Articles', articles),
     onglet(
       'factures',
       'Factures',
@@ -178,6 +163,6 @@ export const CommandeFiche = pageFiche({
         vide: 'Aucune facture',
       }),
     ),
-    onglet('document', 'Document (impression)', DocumentCommande),
+    onglet('document', 'Document (impression)', documentCommande),
   ],
 });

@@ -1,0 +1,74 @@
+@if (famille(); as f) {
+  <h4>
+    Situation matrimoniale : <b>{{ f.situation }}</b>
+  </h4>
+  <table class="table table-striped table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Conjoint(e)</th>
+        <th>Date de célébration</th>
+        <th>Acte de mariage</th>
+        <th>Fin du mariage</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (m of f.mariages; track m.id_acte) {
+        <tr>
+          <td>
+            <a routerLink="/commune/personne-fiche" [queryParams]="{ id: m.id_conjoint }">{{ m.conjoint }}</a>
+          </td>
+          <td>{{ m.date }}</td>
+          <td>
+            <a routerLink="/acte/acte-fiche" [queryParams]="{ id: m.id_acte }">{{ m.numero }}</a>
+          </td>
+          <td>
+            @if (m.id_acte_fin) {
+              <a routerLink="/acte/acte-fiche" [queryParams]="{ id: m.id_acte_fin }">{{ m.fin }}</a>
+            } @else {
+              {{ m.fin }}
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="4"><i>Aucun mariage enregistré</i></td>
+        </tr>
+      }
+    </tbody>
+  </table>
+
+  <h4>Famille (d'après les actes)</h4>
+  <table class="table table-striped table-bordered table-condensed">
+    <thead>
+      <tr>
+        <th>Lien</th>
+        <th>Personne</th>
+        <th>Date de naissance</th>
+        <th>Acte</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (l of f.liens; track $index) {
+        <tr>
+          <td>{{ l.lien }}</td>
+          <td>
+            @if (l.personne; as p) {
+              <a routerLink="/commune/personne-fiche" [queryParams]="{ id: p.id }">{{ p.nom }}</a>
+              @if (p.decede) {
+                (décédé(e))
+              }
+            } @else {
+              <i>{{ l.remarque }}</i>
+            }
+          </td>
+          <td>{{ l.personne?.date_naissance }}</td>
+          <td>
+            @if (l.acte && l.personne) {
+              <a routerLink="/acte/acte-fiche" [queryParams]="{ id: l.acte.id }">{{ l.acte.numero }}</a>
+            }
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+}

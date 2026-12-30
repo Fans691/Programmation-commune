@@ -1,0 +1,38 @@
+@if (fiche(); as f) {
+  @let acte = f.objet;
+  <h1 apj-titre retour="acte/acte-liste">{{ acte.nom_type }} n° {{ acte.numero_registre }}</h1>
+  <apj-boite>
+    @if (f.principal; as principal) {
+      <div class="alert alert-info">
+        Acte rattaché à l'acte
+        <a routerLink="/acte/acte-fiche" [queryParams]="{ id: principal.id }"
+          ><b>{{ principal.id }} (n° {{ principal.numero }})</b></a
+        >
+        : il est payé, validé, annulé ou supprimé avec lui.
+      </div>
+    } @else if (acte.etat === 1) {
+      <div class="alert alert-warning">
+        Acte non payé : <b>{{ f.total | ariary }}</b> à encaisser{{ f.rattaches.length ? '' : '.' }}
+        @if (f.rattaches.length) {
+          ({{ acte.nom_type }} {{ acte.montant | ariary }}
+          @for (r of f.rattaches; track r.id) {
+            + <a routerLink="/acte/acte-fiche" [queryParams]="{ id: r.id }">{{ r.nom_type }} {{ r.id }}</a> {{ r.montant | ariary
+            }}{{ $last ? ').' : '' }}
+          }
+        }
+        Les effets (mouvements, mentions) sont appliqués à la validation.
+      </div>
+    } @else if (f.rattaches.length) {
+      <div class="alert alert-info">
+        Payé avec cet acte :
+        @for (r of f.rattaches; track r.id) {
+          <a routerLink="/acte/acte-fiche" [queryParams]="{ id: r.id }">{{ r.nom_type }} {{ r.id }}</a> ({{ r.montant | ariary }})
+        }
+        — total encaissé {{ f.total | ariary }}.
+      </div>
+    }
+    <apj-details [fiche]="f" [libelles]="libelles" [masques]="f.masques" [liens]="liens" />
+    <apj-pied [boutons]="f.boutons" [objet]="acte" />
+  </apj-boite>
+  <apj-onglets [onglets]="onglets" [id]="acte.id" />
+}

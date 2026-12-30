@@ -1,5 +1,10 @@
-/* Styles propres a la Gestion de commune, charges apres ceux du gabarit APJ (CommuneWeb/src/app/layout/feuilles.ts).
-   Les pages sont construites en TypeScript (CommuneWeb) ; ici seulement deux choses que le gabarit ne fait pas. */
+/* Styles propres a la Gestion de commune, charges apres ceux du gabarit APJ (CommuneWeb/src/index.html).
+   Seulement ce que le gabarit ne fait pas ; pas de mise en page maison. */
+
+/* 0. Balises des composants Angular (<apj-boite>, <apj-liste>...) : des blocs, comme un <div>. */
+:where(:not(:defined)) {
+  display: block;
+}
 
 /* 1. Page : contient les cartes flottantes des formulaires (col-md-12 cardradius) et occupe au moins la hauteur de la
    fenetre (variable calculee par le gabarit, equivalent de $.AdminLTE.layout.fix()). */
@@ -48,7 +53,7 @@
 .acte-document .pied .signature{width:auto}
 .acte-document > p{margin:0 0 10px;text-align:left}
 
-/* 4. Tableau de saisie des lignes d'un document (apj/lignes.ts) : champs ajustes a la largeur de leur colonne. */
+/* 4. Tableau de saisie des lignes d'un document (apj/formulaire/formulaire-lignes) : champs ajustes a la largeur de leur colonne. */
 .saisie-lignes .form-control{min-width:0;padding:6px 8px}
 .saisie-lignes > tbody > tr > td{vertical-align:middle !important}
 .saisie-lignes .btn-sm{padding:2px 4px;line-height:1}

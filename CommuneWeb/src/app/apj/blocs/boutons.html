@@ -1,0 +1,7 @@
+@for (b of affiches(); track $index) {
+  @if (b.page) {
+    <a [class]="b.classe" [style.margin-left]="b.marge" [routerLink]="b.page" [queryParams]="b.params">{{ b.libelle }}</a>
+  } @else {
+    <a href="#" [class]="b.classe" [style.margin-left]="b.marge" (click)="$event.preventDefault(); b.action()">{{ b.libelle }}</a>
+  }
+}

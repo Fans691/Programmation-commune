@@ -21,12 +21,13 @@ if errorlevel 1 (
     exit /b 1
 )
 
-rem Moteur d'affichage : pages TypeScript du dossier CommuneWeb, compilees dans CommuneApp\wwwroot\app
-echo === Compilation du moteur d'affichage TypeScript : CommuneWeb vers CommuneApp\wwwroot\app ===
+rem Affichage : application Angular du dossier CommuneWeb, compilee dans CommuneApp\wwwroot\app
+echo === Compilation de l'affichage Angular : CommuneWeb vers CommuneApp\wwwroot\app ===
 where npm >nul 2>&1
 if errorlevel 1 goto sansnode
 pushd CommuneWeb
-if not exist node_modules (
+rem premiere fois, ou dossier installe pour une autre branche : installation d'Angular
+if not exist node_modules\@angular\core (
     call npm install --no-audit --no-fund
     if errorlevel 1 goto erreurnpm
 )
@@ -37,15 +38,15 @@ goto dotnet
 
 :sansnode
 if not exist "CommuneApp\wwwroot\app\index.html" (
-    echo [ERREUR] Node.js est introuvable et le moteur d affichage n est pas compile. Installez Node.js 22.18 ou plus : https://nodejs.org
+    echo [ERREUR] Node.js est introuvable et l affichage n est pas compile. Installez Node.js 24 : https://nodejs.org
     exit /b 1
 )
-echo [INFO] Node.js introuvable : utilisation du moteur d affichage deja compile dans CommuneApp\wwwroot\app.
+echo [INFO] Node.js introuvable : utilisation de l affichage deja compile dans CommuneApp\wwwroot\app.
 goto dotnet
 
 :erreurnpm
 popd
-echo [ERREUR] La compilation du moteur d affichage TypeScript a echoue.
+echo [ERREUR] La compilation de l affichage Angular a echoue.
 exit /b 1
 
 :dotnet

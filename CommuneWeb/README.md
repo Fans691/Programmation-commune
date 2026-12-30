@@ -1,29 +1,34 @@
-# CommuneWeb : moteur d'affichage TypeScript de la Gestion de commune
+# CommuneWeb : affichage Angular de la Gestion de commune
 
-Toutes les pages de la Gestion de commune sont écrites en **TypeScript uniquement** : aucun fichier HTML, aucun gabarit.
-Le code TypeScript construit l'affichage (le même HTML et les mêmes classes CSS que les pages JSP du framework APJ).
+Toutes les pages de la Gestion de commune sont affichées par **Angular** (version 22, TypeScript).
 Les données viennent du back-end C# (`CommuneApp`, framework APJ-CSharp) par les servlets JSON `/api/...` (`CommuneApp/Web/Api/`).
+Le HTML et les classes CSS sont ceux du gabarit APJ : l'affichage est le même que celui des anciennes pages JSP.
 
 ## Compiler et lancer
 
-- Tout en un : `run.bat` à la racine du projet (compile ce dossier, puis le C#, puis ouvre `http://localhost:5080/app/`). **Après une modification (`.ts`, `.cs`, menu) : Ctrl+C, puis relancer `run.bat`** et se reconnecter.
-- Front seul : `npm install` (première fois), puis `npm run build` : vérification des types (`tsc`), puis compilation (`build.ts`, esbuild) dans `CommuneApp/wwwroot/app` (versionné : l'application démarre aussi sans Node.js). Node.js 22.18 ou plus.
-- Pour une page `.ts` seule, l'application peut rester lancée : `npm run build`, puis recharger la page du navigateur.
+- Tout en un : `run.bat` à la racine du projet (compile ce dossier, puis le C#, puis ouvre `http://localhost:5080/app/`). **Après une modification (`.ts`, `.html`, `.cs`, menu) : Ctrl+C, puis relancer `run.bat`** et se reconnecter.
+- Front seul : `npm install` (première fois), puis `npm run build` (`ng build`) : vérifie les types et les fichiers `.html`, puis compile dans `CommuneApp/wwwroot/app` (versionné : l'application démarre aussi sans Node.js). Node.js 24 (ou 22.22.3 et plus).
+- Pour une page seule, l'application peut rester lancée : `npm run build`, puis recharger la page du navigateur.
 
 ## Organisation
 
-- `src/main.ts` : démarrage (feuilles de style, puis affichage de la page de l'adresse à chaque navigation).
-- `src/app/routes.ts` : la liste des pages, `page(chemin, titre, contenu)` ; chemin = ancien nom JSP (`commune/personne-fiche`).
-- `src/app/apj/` : le moteur, équivalent des classes `affichage` du framework. Tout s'importe depuis `../../apj`.
-- `src/app/layout/` : gabarit APJ (feuilles de style, en-tête, menu dynamique, pied de page).
-- `src/app/pages/<module>/` : les pages.
-- Styles : ceux du gabarit APJ (`CommuneApp/wwwroot/dist`, `assets`) et `CommuneApp/wwwroot/assets/css/commune.css` (document officiel d'un acte, impression).
+| Dossier ou fichier | Contenu |
+|---|---|
+| `src/app/pages/<module>/` | **vos pages** |
+| `src/app/routes.ts` | la liste des pages : `page(chemin, titre, contenu)` ; chemin = ancien nom JSP (`commune/personne-fiche`) |
+| `src/app/apj/` | le moteur, équivalent des classes `affichage` du framework. Tout s'importe depuis `../../apj` |
+| `src/app/layout/` | gabarit APJ : en-tête, menu dynamique, pied de page |
+| `src/main.ts`, `src/app/app.ts`, `src/app/app.config.ts` | démarrage d'Angular |
+| `src/index.html` | feuilles de style du gabarit (`CommuneApp/wwwroot`) |
 
 ## Écrire une page
 
-Une page est soit une **description** (liste, saisie, fiche classiques), soit une **fonction** qui reçoit les paramètres de l'adresse (`?id=...`) et renvoie l'affichage.
+Il y a deux sortes de pages :
 
-### 1. Page décrite (le moteur fait tout)
+1. **la page décrite** (liste, saisie, fiche classiques) : quelques lignes de TypeScript, aucun HTML, le moteur fait tout ;
+2. **la page Angular** : un composant, avec un fichier `.ts` (les données, les actions) et un fichier `.html` (ce qu'on voit).
+
+### 1. Page décrite
 
 ```ts
 // pages/commune/commune.ts
@@ -43,70 +48,97 @@ page('commune/commune-liste', 'Communes', CommuneListe),
 | Fonction | Équivalent du framework | Ce qu'on décrit |
 |---|---|---|
 | `pageListe({...})` | `PageRecherche` | `titre` (aussi nom du fichier exporté), `texte`, `boutons`, `remarque`, `classe`, `criteres`, `filtres` (critères fixes), `colonnes` (7 au plus), `liens`, `somme`, `ordre` |
-| `pageSaisie({...})` | `PageInsert` + `apresTarif` | `titre`, `titreModif`, `classe`, `nomtable`, `champs`, `caches`, `retour` (fiche) ou `apres` (page) |
+| `pageSaisie({...})` | `PageInsert` + `apresTarif` | `titre`, `titreModif`, `texte`, `message`, `classe`, `nomtable`, `champs`, `caches`, `depart`, `retour` (fiche) ou `apres` (page) |
 | `pageSaisieLignes({...})` | `PageInsertMultiple` + `apresMultiple` | document à lignes (facture, bon de commande) : `titre`, `titreModif`, `classe`, `champs` (en-tête), `lignes` (`classe`, `liaison`, `champs`, `calculs`, `totaux`, `fixes`), `depart`, `question`, `retour` |
-| `pageFiche({...})` | `PageConsulte` | `titre`, `classe`, `retour`, `libelles` ou `champs` (seulement ceux-là, dans l'ordre), `masques`, `liens`, `bandeau`, `voir`, `resume`, `modifier`, `supprimer`, `modifiable`, `boutons`, `listes`, `onglets` |
+| `pageAction({...})` | — | champs envoyés à une méthode `[ApiMethode]` : `titre`, `champs`, `libelle` (du bouton), `action`, `apres` |
+| `pageFiche({...})` | `PageConsulte` | `titre`, `classe`, `retour`, `libelles` ou `champs` (seulement ceux-là, dans l'ordre), `masques`, `liens`, `message`, `voir`, `resume`, `modifier`, `supprimer`, `modifiable`, `boutons`, `listes`, `onglets` |
 | `ongletListe({...})` | liste d'un onglet de fiche | `classe`, `filtres: (id) => ({ eq_id_personne: id })`, `colonnes`, `vide`, `aide`, `outils` |
-| `onglet(code, libelle, contenu)` | onglet `&tab=code` | une fonction `(id) => affichage`, ou un `ongletListe(...)` |
+| `onglet(code, libelle, contenu)` | onglet `&tab=code` | un `ongletListe(...)`, un composant Angular, ou `contenu(Composant, (id) => entrées)` |
 
-Aides : `bouton(libelle, page, params)`, `suppression(classe, question, retour)`, `validation(libelle, classe, question, si)`, `annulation(...)`, `methode(libelle, classe, nomMethode, question, si)` (boutons d'état d'une fiche), `liste(libelle, classe, colonne)` (liste déroulante chargée depuis une classe : en saisie, ou en critère de filtre avec « Tous » en tête et un filtre égal), `choix(libelle, [valeur, libelle]...)` (choix écrits dans le code), `intervalle('Date du', 'au')`. Explications détaillées : `tuto.md`, section 4.3.
+Une description qui dépend de l'adresse est une fonction : `pageSaisie(async (p) => { const f = await apj.objet('vente.FactureLib', p['id_facture']); return { titre: ..., champs: ... }; })`.
 
-### 2. Page écrite en TypeScript
+Aides : `bouton(libelle, page, params)`, `suppression(classe, question, retour)`, `validation(libelle, classe, question, si)`, `annulation(...)`, `methode(libelle, classe, nomMethode, question, si)` (boutons d'état d'une fiche), `liste(libelle, classe, colonne)` (liste déroulante lue dans une table), `choix(libelle, [valeur, libelle]...)` (choix écrits dans le code), `intervalle('Date du', 'au')`, messages `info(...)`, `attention(...)`, `succes(...)`, `danger(...)` (`**gras**`). Explications détaillées : `tuto.md`, section 4.
+
+### 2. Page Angular
+
+Deux fichiers du même nom :
 
 ```ts
-// pages/commune/personne.ts
-export async function PersonneFiche(p: ParamsPage): Promise<Enfant> {
-  const f = await apj.get<FichePersonne>('/api/personne/fiche', { id: p['id'] });
-  return [
-    titre("Fiche d'une personne", 'commune/personne-liste'),
-    boite(
-      el('div.alert.alert-info', el('b', f.objet.statut), ' — ', f.objet.nom),
-      details(f, { libelles: LIBELLES }),
-      pied(BOUTONS, f.objet),
-    ),
-    await onglets(ONGLETS, f.objet.id),
-  ];
+// pages/commune/personne-fiche.ts : les données et les actions
+@Component({ imports: [BLOCS], templateUrl: './personne-fiche.html', host: { class: 'content-wrapper' } })
+export class PersonneFiche {
+  readonly id = input<string>();                                             // ?id=... de l'adresse
+  protected readonly fiche = charger(() => apj.objet('personne.PersonneLib', this.id()));
+  protected readonly libelles = { nom: 'Nom', prenom: 'Prénom' };
+  protected readonly boutons = [bouton('Modifier', 'commune/personne-saisie', (p) => ({ acte: 'update', id: p.id }))];
 }
 ```
 
-- La fonction lit les données (`await apj.objet(...)`, `apj.tout(...)`, `apj.get(...)`) puis renvoie l'affichage.
-- Calcul propre au module : méthode `[ApiMethode]` de la classe métier C#, appelée par `await apj.appeler('module.Classe', 'methode', { id })` (lecture) ou `apj.executer(...)` (enregistrement). Rien à écrire dans `CommuneApp/Web/Api`. Guide complet avec un exemple : `tuto.md` à la racine du projet.
-- Une erreur de chargement affiche le message (`alert`) et revient à la page précédente, comme les pages JSP : rien à écrire.
-- Après une action qui change les données (valider, ajouter...) : `recharger()` réaffiche la page.
-
-### L'outil de base : `el(...)`
-
-```ts
-el('h1', 'Liste des communes')                                       // <h1>Liste des communes</h1>
-el('div.box-body', el('p', 'Bonjour'), el('b', nom))                 // classes après un point
-el('a.btn.btn-primary', { href: '#', onclick: () => valider() }, 'Valider')   // attributs et événements
-el('input#nom.form-control', { type: 'text', name: 'nom', value: commune.nom }) // identifiant après #
+```html
+<!-- pages/commune/personne-fiche.html : ce qu'on voit -->
+@if (fiche(); as f) {
+  <h1 apj-titre retour="commune/personne-liste">Fiche d'une personne</h1>
+  <apj-boite>
+    <div class="alert alert-info"><b>{{ f.objet.statut }}</b> — {{ f.objet.nom }}</div>
+    <apj-details [fiche]="f" [libelles]="libelles" />
+    <apj-pied [boutons]="boutons" [objet]="f.objet" />
+  </apj-boite>
+}
 ```
 
-Les enfants sont des textes, des nombres, des éléments ou des tableaux d'enfants. `null`, `undefined` et `false` sont ignorés : une condition s'écrit directement, `actif && el('span', 'Actif')`.
+- `imports: [BLOCS]` donne au fichier `.html` tous les blocs du tableau ci-dessous, `routerLink`, `ngModel` et les formats.
+- `host: { class: 'content-wrapper' }` pour une page, `host: { class: 'box-body' }` pour un onglet de fiche.
+- `input<string>()` reçoit le paramètre de l'adresse qui porte le même nom (`id` ← `?id=PRS000001`) ; un onglet reçoit l'identifiant de la fiche : `readonly id = input.required<string>()`.
+- `charger(() => ...)` lit les données. La page s'affiche quand elles sont arrivées (`@if (fiche(); as f)`), et elles sont relues quand l'adresse change ou après `recharger()`. En cas d'erreur, le message s'affiche et on revient à la page précédente : rien à écrire.
+- Un bouton qui enregistre : `await apj.crud(...)` ou `await apj.executer(...)`, puis `recharger()`. Un refus du métier s'affiche dans une alerte : pas de `try / catch`.
+
+### Ce qu'il faut savoir d'Angular (tout est là)
+
+| Dans le fichier `.html` | Effet |
+|---|---|
+| `{{ f.objet.nom }}` | affiche une valeur |
+| `{{ montant \| ariary }}`, `{{ n \| nombre }}`, `{{ libelle \| texte }}` | formats : « 28 000 Ar », « 28 000 », entités `&eacute;` décodées |
+| `@if (condition) { ... } @else { ... }` | affiche selon une condition |
+| `@for (l of lignes; track l.id) { ... } @empty { ... }` | répète pour chaque ligne |
+| `[boutons]="boutons"` | donne une valeur (variable, calcul) à un bloc ou à un attribut |
+| `retour="commune/personne-liste"` | donne un texte fixe |
+| `(click)="payer()"` | lance une action |
+| `[(ngModel)]="valeurs.nom"` | relie un champ de saisie à une variable, dans les deux sens |
+| `<a routerLink="/commune/personne-fiche" [queryParams]="{ id: p.id }">` | lien vers une page de l'application |
+
+| Dans le fichier `.ts` | Effet |
+|---|---|
+| `x = input<string>()` | valeur reçue ; se lit `x()` |
+| `x = signal(0)` | valeur qui change à l'écran ; se lit `x()`, se modifie `x.set(1)` |
+| `x = computed(() => ...)` | valeur calculée, toujours à jour ; se lit `x()` |
 
 ### Les blocs du gabarit APJ
 
 | Bloc | Rôle |
 |---|---|
-| `titre(texte, retour?)` | titre de page avec flèche de retour |
-| `boite(...)`, `boiteCentree(...)` | boîte d'une fiche (box-fiche) |
-| `cadre(...)` | cadre autour d'un tableau ou d'un filtre (box) |
-| `lien(page, params, ...contenu)` | lien vers une page de l'application |
-| `boutons(liste, objet)`, `pied(liste, objet)` | boutons côte à côte ; pied d'une fiche (Supprimer à gauche) |
-| `options(liste, valeur, vide?)` | options d'une liste déroulante : `el('select.form-control', { name }, options(...))` |
-| `details(fiche, { libelles, ordre, masques, liens })` | détails d'un objet (`PageConsulte`) |
-| `tableau({ colonnes, liens }, lignes, { vide, condense })` | tableau simple |
-| `await onglets(liste, id)` | onglets d'une fiche (`&tab=`) |
-| `await formulaire(pageSaisie, id?, defauts?)` | formulaire complet (`PageInsert` + enregistrement) |
-| `await formulaireLignes(pageSaisieLignes, id?, params)` | formulaire d'un document à lignes, dans une page écrite en TypeScript |
-| `await formulaireAction({ champs, libelle, action, apres })` | formulaire libre, envoyé à une méthode métier |
-| `champs(rendus, valeurs)` | champs seuls (formulaire en plusieurs parties) |
-| `grouper`, `parMois`, `somme`, `repartition`, `await graphiqueMois(series)` | pages d'analyse : regroupements, tableau avec barres, graphique par mois |
-| `naviguer(page, params)`, `recharger()` | ouvrir une page, réafficher la page |
-| `apresAffichage(f)`, `enQuittant(f)` | carte ou graphique : créé une fois la page à l'écran, libéré en la quittant |
+| `<h1 apj-titre retour="page">Titre</h1>` | titre de page avec flèche de retour (`[params]` : ses paramètres) |
+| `<apj-boite>` (`centree`), `<apj-cadre>` | boîte d'une fiche (box-fiche) ; cadre autour d'un tableau ou d'un filtre (box) |
+| `<apj-messages [messages]="...">` | messages encadrés écrits avec `info(...)`, `attention(...)`, `succes(...)`, `danger(...)` |
+| `<apj-details [fiche] [libelles] [ordre] [masques] [liens] seulement>` | détails d'un objet (`PageConsulte`) |
+| `<table [apj-tableau]="{ colonnes, liens }" [lignes] vide="..." condense>` | tableau simple |
+| `<apj-boutons [boutons] [objet]>`, `<apj-pied [boutons] [objet]>` | boutons côte à côte ; pied d'une fiche (Supprimer à gauche) |
+| `<apj-onglets [onglets] [id]>` | onglets d'une fiche (`&tab=`) |
+| `<apj-liste [description] [filtres] [url]>` | liste avec filtre, tri et export (`PageRecherche`) |
+| `<apj-formulaire [description] [id]>` | formulaire d'une `pageSaisie`, enregistrement compris |
+| `<apj-formulaire-action [description]>` | formulaire d'une `pageAction` |
+| `<apj-champs [champs] [valeurs]>` | champs seuls (formulaire en plusieurs parties) |
+| `<table [apj-repartition]="...">`, `<apj-graphique-mois [series]>` | pages d'analyse : répartition avec barres, graphique par mois (fonctions `grouper`, `parMois`, `somme`) |
 
-## Exports et formats
+### Fonctions utiles dans le `.ts`
 
-- Bouton « Exporter » d'une liste : `apj/export.ts` prépare le csv, le xml ou le tableau du pdf (construits avec le DOM) et les envoie à la servlet `/download` du framework.
+`apj.objet`, `apj.tout`, `apj.rechercher`, `apj.liste`, `apj.crud`, `apj.appeler` et `apj.executer` (méthodes `[ApiMethode]` de la classe métier), `apj.get` / `apj.post` (servlet) ; `naviguer(page, params)`, `recharger()`, `parametres()` (tous les paramètres de l'adresse) ; `new Envoi()` (un double clic n'enregistre pas deux fois).
+
+Exemples à lire : `pages/commune/commune.ts` (pages décrites), `pages/commune/personne-fiche.ts` + `.html` (fiche), `pages/commune/personne-famille.ts` + `.html` (onglet), `pages/acte/acte-choix.ts` + `.html` (tableau), `pages/tresorerie/budget.ts` + `.html` (analyse).
+
+## Exports, formats, mise en forme
+
+- Bouton « Exporter » d'une liste : `apj/export.ts` prépare le csv, le xml ou le tableau du pdf et les envoie à la servlet `/download` du framework.
 - `apj/format.ts` : `nombre` (« 28 000 »), `ariary` (« 28 000 Ar »), `texte` (décode les entités HTML des libellés du métier), dates `JJ/MM/AAAA` ↔ ISO (`versIso`, `depuisIso`), `aujourdhui`, `situation`.
+- Un champ `<input type="date" [(ngModel)]="...">` échange toujours une date `JJ/MM/AAAA`, le format du framework.
+- Mise en forme du code : `npx prettier --write "src/**/*.{ts,html}"`.
+- Styles : ceux du gabarit APJ et `CommuneApp/wwwroot/assets/css/commune.css` (balises des composants, documents imprimés).

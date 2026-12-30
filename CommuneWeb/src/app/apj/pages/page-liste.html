@@ -1,0 +1,15 @@
+@if (d(); as d) {
+  <section class="content-header">
+    <h1>{{ d.titre }}</h1>
+    @if (d.texte) {
+      <p>{{ d.texte }}</p>
+    }
+    <apj-boutons [boutons]="d.boutons" />
+    @if (d.remarque) {
+      <p>{{ d.remarque }}</p>
+    }
+  </section>
+  <section class="content">
+    <apj-liste [description]="d" [filtres]="d.filtres" />
+  </section>
+}

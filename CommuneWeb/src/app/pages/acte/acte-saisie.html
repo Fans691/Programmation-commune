@@ -1,0 +1,53 @@
+@if (formulaire(); as f) {
+  <h1 apj-titre retour="acte/acte-choix">{{ f.demenagement ? 'Déménagement' : f.type.nom }}</h1>
+
+  <!-- prix, regles du type d'acte, commune determinee automatiquement -->
+  <div class="alert alert-info">
+    @if (f.demenagement) {
+      Le type est <b>déterminé automatiquement</b> d'après le logement d'arrivée : <b>{{ f.interne?.nom }}</b> ({{
+        f.interne?.prix | ariary
+      }}) si le logement est dans la même commune (changement de fokontany ou de logement), <b>{{ f.externe?.nom }}</b> ({{
+        f.externe?.prix | ariary
+      }}) s'il est dans une autre commune ou hors registre. Payé à la validation de l'acte.
+    } @else {
+      Prix : <b>{{ f.type.prix | ariary }}</b> — payé à la validation de l'acte. {{ f.type.description }}
+      @switch (f.type.code) {
+        @case ('MARIAGE') {
+          <br />
+          Si l'époux qui rejoint l'autre habite un autre logement, son déménagement est créé avec le mariage et payé avec lui :
+          <b>+ {{ f.interne?.prix | ariary }}</b> ({{ f.interne?.nom }}, même commune) ou <b>+ {{ f.externe?.prix | ariary }}</b> ({{
+            f.externe?.nom
+          }}, autre commune).
+          <br />
+          Le demandeur est l'un des deux époux (pas de tiers).
+        }
+        @case ('NAISSANCE') {
+          <br />
+          Père et mère facultatifs (parent inconnu, absent ou décédé) ; s'ils sont déclarés tous les deux, ils doivent être mariés. Sans
+          parent, le déclarant est obligatoire et l'enfant est installé dans son logement.
+        }
+      }
+    }
+    <br />
+    La commune qui délivre l'acte est déterminée automatiquement (résidence des personnes concernées).
+  </div>
+
+  <form id="ACTE_CIVIL" name="ACTE_CIVIL" (ngSubmit)="creer()">
+    @for (partie of parties(); track partie.titre) {
+      <h4 style="clear: both; padding-top: 10px">{{ partie.titre }}</h4>
+      <div class="col-md-12 cardradius">
+        <apj-champs [champs]="partie.champs" [valeurs]="partie.valeurs" />
+        @if ($last) {
+          <div class="box-footer borderless nopadding" style="margin-top: 1rem">
+            <button type="submit" class="btn btn-primary pull-right" style="margin-right: 0" [disabled]="envoi.enCours()">
+              Enregistrer
+            </button>
+            <button type="button" class="btn btn-secondary pull-right" style="margin-right: 15px" (click)="reinitialiser()">
+              Réinitialiser
+            </button>
+          </div>
+        }
+      </div>
+    }
+  </form>
+}

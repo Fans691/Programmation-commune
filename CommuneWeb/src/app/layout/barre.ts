@@ -1,234 +1,142 @@
 // Menu lateral : portage de assets/js/sidebar.js du gabarit (panneau d'icones de niveau 1, panneau des sous-menus,
 // accordeons, infobulle, classes sidebar-collapse / submenu-closed du body) et du bouton de bascule d'AdminLTE.
-// Les elements sont crees une fois ; les changements d'etat basculent leurs classes (les animations du gabarit jouent).
 
-import { el, remplir } from '../apj/html';
-import { adresse, naviguer } from '../apj/routeur';
-import { EntreeMenu } from '../apj/types';
-import { menu } from './menu';
+import { NgTemplateOutlet } from '@angular/common';
+import { Component, inject, input, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink } from '@angular/router';
+import { EntreeMenu, adresse, naviguer, pageActuelle } from '../apj';
+import { cheminVers, lireMenu, trouver } from './menu';
 
-/** Chemin d'une image de la societe (MaSociete) : "assets/img/logo.png" -> "/assets/img/logo.png". */
-export function chemin(s: string): string {
-  return /^(https?:|\/)/.test(s) ? s : '/' + s;
+/** Classe du body, qui ouvre ou ferme le menu (styles du gabarit). */
+function corps(classe: string, active: boolean): void {
+  document.body.classList.toggle(classe, active);
 }
 
-function tronquer(s: string): string {
-  return s && s.length > 10 ? s.substring(0, 10) + '…' : (s ?? '');
-}
-
-function cheminVers(items: EntreeMenu[], id: string): EntreeMenu[] | null {
-  for (const i of items) {
-    if (i.id === id) return [i];
-    const sous = cheminVers(i.fils, id);
-    if (sous) return [i, ...sous];
-  }
-  return null;
-}
-
-function corps(classe: string, actif: boolean): void {
-  document.body.classList.toggle(classe, actif);
-}
-
+@Component({
+  selector: 'aside[apj-barre]',
+  imports: [NgTemplateOutlet, RouterLink],
+  templateUrl: './barre.html',
+  host: { class: 'main-sidebar' },
+})
 export class Barre {
-  /** aside.main-sidebar */
-  readonly element: HTMLElement;
-  /** infobulle des icones (placee apres le gabarit) */
-  readonly infobulle = el('div.global-sidebar-tooltip.visible');
-  private readonly icones = el('div.sidebar-icons-panel');
-  private readonly sousMenu = el('div#sidebarSubmenuPanel.sidebar-submenu-panel.hidden');
+  readonly logo = input.required<string>();
 
+  /** entrees de niveau 1 et leurs sous-menus */
+  protected readonly menu = signal<EntreeMenu[]>([]);
   /** menu de niveau 1 dont les sous-menus sont affiches */
-  private courant: EntreeMenu | null = null;
-  private iconeActive: string | null = null;
+  protected readonly courant = signal<EntreeMenu | null>(null);
+  protected readonly iconeActive = signal<string | null>(null);
   /** entree de la page affichee (CURRENT_MENU) */
-  private actif: string | null = null;
-  private ouverts = new Set<string>();
+  protected readonly actif = signal<string | null>(null);
+  /** accordeons ouverts */
+  protected readonly ouverts = signal<string[]>([]);
+  /** panneau des sous-menus cache */
+  protected readonly cache = signal(true);
   private etaitVisible: boolean | null = null;
 
-  constructor(private readonly logo: string) {
-    this.element = el('aside.main-sidebar', this.icones, this.sousMenu);
-    this.infobulle.remove();
-  }
+  /** nom du menu survole, affiche par le gabarit a cote de son icone */
+  readonly infobulle = signal<{ texte: string; haut: number; gauche: number } | null>(null);
 
-  /** Panneau d'icones (apres le chargement du menu). */
-  dessinerIcones(): void {
-    remplir(
-      this.icones,
-      el(
-        'div.sidebar-logo-top.mb-5',
-        el(
-          'a.logo-mini',
-          { href: adresse('accueil'), style: 'color: #103a8e;font-weight: 600;', onclick: (ev: MouseEvent) => this.lienAccueil(ev) },
-          el('img', { style: 'width: 90%;height: auto;', src: this.logo }),
-        ),
-      ),
-      menu.entrees().map((m, i) => [
-        i > 0 && i % 5 === 0 && el('div.sidebar-icon-separator'),
-        el(
-          'div.sidebar-icon-item',
-          {
-            'data-id': m.id,
-            onclick: () => this.ouvrirIcone(m, false),
-            onmouseenter: (ev: MouseEvent) => this.montrerInfobulle(ev, m.libelle),
-            onmouseleave: () => this.infobulle.remove(),
-          },
-          el('span.material-symbols-rounded', m.icone || 'circle'),
-          el('span.icon-label', tronquer(m.libelle)),
-        ),
-      ]),
-      el('div.sidebar-logo-bottom', el('img', { src: '/assets/img/logo_A.png', alt: 'logo' })),
-    );
-    this.majIcones();
-  }
-
-  private lienAccueil(ev: MouseEvent): void {
-    if (ev.button !== 0 || ev.ctrlKey || ev.metaKey || ev.shiftKey) return;
-    ev.preventDefault();
-    naviguer('accueil');
-  }
-
-  // ---- mise a jour des classes ----
-
-  private majIcones(): void {
-    this.icones
-      .querySelectorAll<HTMLElement>('.sidebar-icon-item')
-      .forEach((e) => e.classList.toggle('active', e.dataset['id'] === this.iconeActive));
-  }
-
-  private cacher(cache: boolean): void {
-    this.sousMenu.classList.toggle('hidden', cache);
-  }
-
-  private majEntrees(): void {
-    this.sousMenu.querySelectorAll<HTMLElement>('a.submenu-item').forEach((a) => {
-      const id = a.dataset['id'] ?? '';
-      a.classList.toggle('active', id === this.actif);
-      a.classList.toggle('open', this.ouverts.has(id));
-      const enfants = a.nextElementSibling;
-      if (enfants?.classList.contains('submenu-children')) enfants.classList.toggle('open', this.ouverts.has(id));
+  constructor() {
+    const routeur = inject(Router);
+    const pages = new Set(routeur.config.flatMap((r) => r.children ?? []).map((r) => r.path ?? ''));
+    void lireMenu(pages).then((menu) => {
+      this.menu.set(menu);
+      this.restaurer();
+    });
+    routeur.events.pipe(takeUntilDestroyed()).subscribe((e) => {
+      if (e instanceof NavigationEnd) this.restaurer();
     });
   }
 
-  private changerCourant(m: EntreeMenu | null): void {
-    if (m === this.courant) return;
-    this.courant = m;
-    remplir(
-      this.sousMenu,
-      m && [
-        el('div.submenu-header', el('h2', m.libelle), m.description && el('p', m.description)),
-        el('div.submenu-section-label', m.libelle.toUpperCase()),
-        m.fils.map((f) => this.entree(f)),
-      ],
-    );
-    this.majEntrees();
+  // ---- affichage ----
+
+  protected adresse(e: EntreeMenu): string {
+    return e.fils.length || !e.route ? '#' : adresse(e.route, e.parametres);
   }
 
-  /** Entree du panneau des sous-menus (page, ou accordeon de sous-entrees). */
-  private entree(e: EntreeMenu): HTMLElement {
-    const href = e.fils.length || !e.route ? '#' : adresse(e.route, e.parametres);
-    return el(
-      'div',
-      el(
-        'a.submenu-item',
-        { href, 'data-id': e.id, onclick: (ev: MouseEvent) => this.cliquerEntree(ev, e) },
-        el('span.material-symbols-rounded', e.icone || 'chevron_right'),
-        el('span', e.libelle),
-        e.fils.length > 0 && el('span.material-symbols-rounded.submenu-arrow', 'chevron_right'),
-      ),
-      e.fils.length > 0 &&
-        el(
-          'div.submenu-children',
-          e.fils.map((p) => this.entree(p)),
-        ),
-    );
+  protected tronquer(s: string): string {
+    return s.length > 10 ? s.substring(0, 10) + '…' : s;
   }
 
-  private fermerTout(): void {
-    corps('sidebar-collapse', true);
-    corps('submenu-closed', true);
+  protected survoler(icone: HTMLElement, texte: string): void {
+    const r = icone.getBoundingClientRect();
+    this.infobulle.set({ texte, haut: r.top + r.height / 2, gauche: r.right + 12 });
   }
 
   // ---- actions (sidebar.js) ----
 
-  /** clic sur une icone de niveau 1 (onIconClick) */
-  private ouvrirIcone(m: EntreeMenu, init: boolean): void {
-    this.infobulle.remove();
-    this.iconeActive = m.id;
-    this.majIcones();
+  /** Clic sur une icone de niveau 1 (onIconClick). */
+  protected ouvrirIcone(m: EntreeMenu, init = false): void {
+    this.infobulle.set(null);
+    this.iconeActive.set(m.id);
     if (m.fils.length > 0) {
       corps('sidebar-collapse', false);
       corps('submenu-closed', false);
       this.etaitVisible = true;
-      this.cacher(false);
-      this.changerCourant(m);
+      this.cache.set(false);
+      this.courant.set(m);
     } else {
-      this.fermerTout();
-      this.etaitVisible = false;
-      this.cacher(true);
-      this.changerCourant(null);
+      this.fermer();
+      this.courant.set(null);
       if (!init && m.route) naviguer(m.route, m.parametres);
     }
   }
 
-  /** clic sur une entree du panneau des sous-menus (accordeon ou navigation) */
-  private cliquerEntree(ev: MouseEvent, e: EntreeMenu): void {
+  /** Clic sur une entree du panneau des sous-menus (accordeon ou navigation). */
+  protected cliquer(ev: MouseEvent, e: EntreeMenu): void {
     // Ctrl / Maj + clic sur une page : ouverture dans un nouvel onglet par le navigateur
     if (e.fils.length === 0 && (ev.ctrlKey || ev.metaKey || ev.shiftKey)) return;
     ev.preventDefault();
     if (e.fils.length > 0) {
-      if (this.ouverts.has(e.id)) this.ouverts.delete(e.id);
-      else this.ouverts.add(e.id);
-      this.majEntrees();
+      this.ouverts.update((ids) => (ids.includes(e.id) ? ids.filter((id) => id !== e.id) : [...ids, e.id]));
       return;
     }
-    this.cacher(true);
-    this.etaitVisible = false;
-    this.fermerTout();
-    this.iconeActive = null;
-    this.majIcones();
+    this.fermer();
+    this.iconeActive.set(null);
+    // la page s'ouvre quand le panneau a fini de se fermer
     setTimeout(() => {
-      this.changerCourant(null);
+      this.courant.set(null);
       if (e.route) naviguer(e.route, e.parametres);
     }, 310);
   }
 
-  /** a chaque page affichee : ouvre le menu de la page (restoreActiveMenu), sinon ferme tout */
-  restaurer(page: string, params: Record<string, string>): void {
-    const e = menu.trouver(page, params);
+  private fermer(): void {
+    corps('sidebar-collapse', true);
+    corps('submenu-closed', true);
+    this.etaitVisible = false;
+    this.cache.set(true);
+  }
+
+  /** A chaque page affichee : ouvre le menu de la page (restoreActiveMenu), sinon ferme tout. */
+  private restaurer(): void {
+    const menu = this.menu();
+    if (menu.length === 0) return;
+    const { page, params } = pageActuelle();
+    const e = trouver(menu, page, params);
+    this.actif.set(e?.id ?? null);
     if (!e) {
-      this.actif = null;
-      this.iconeActive = null;
-      this.majIcones();
-      this.majEntrees();
-      this.etaitVisible = false;
-      this.cacher(true);
-      this.fermerTout();
+      this.iconeActive.set(null);
+      this.fermer();
       return;
     }
-    this.actif = e.id;
-    const chaine = cheminVers(menu.entrees(), e.id);
-    if (!chaine) return;
+    const chaine = cheminVers(menu, e.id);
     this.ouvrirIcone(chaine[0], true);
-    this.ouverts = new Set(chaine.slice(1, -1).map((x) => x.id));
-    this.majEntrees();
+    this.ouverts.set(chaine.slice(1, -1).map((x) => x.id));
     setTimeout(() => document.querySelector('.submenu-item.active')?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 50);
   }
 
-  /** bouton de bascule de l'en-tete (pushMenu d'AdminLTE + syncWithToggle de sidebar.js) */
+  /** Bouton de bascule de l'en-tete (pushMenu d'AdminLTE + syncWithToggle de sidebar.js). */
   basculer(): void {
     const b = document.body.classList;
     if (window.innerWidth > 767) {
       if (b.contains('sidebar-collapse')) {
         corps('sidebar-collapse', false);
-        if (this.etaitVisible === true || this.etaitVisible === null) {
-          this.cacher(false);
-          corps('submenu-closed', false);
-        } else {
-          this.cacher(true);
-          corps('submenu-closed', true);
-        }
+        this.cache.set(this.etaitVisible === false);
+        corps('submenu-closed', this.etaitVisible === false);
       } else {
-        this.etaitVisible = !this.sousMenu.classList.contains('hidden');
+        this.etaitVisible = !this.cache();
         corps('sidebar-collapse', true);
       }
     } else if (b.contains('sidebar-open')) {
@@ -239,24 +147,11 @@ export class Barre {
     }
   }
 
-  /** petit ecran : un clic hors du menu le referme */
-  clicDocument(cible: HTMLElement): void {
-    if (window.innerWidth <= 768 && !document.body.classList.contains('sidebar-collapse')) {
-      if (!cible.closest('.sidebar-submenu-panel') && !cible.closest('.sidebar-icons-panel') && !cible.closest('.sidebar-toggle')) {
-        this.fermerTout();
-        this.cacher(true);
-        this.etaitVisible = false;
-        this.iconeActive = null;
-        this.majIcones();
-      }
-    }
-  }
-
-  private montrerInfobulle(ev: MouseEvent, texte: string): void {
-    const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-    this.infobulle.textContent = texte;
-    this.infobulle.style.top = r.top + r.height / 2 + 'px';
-    this.infobulle.style.left = r.right + 12 + 'px';
-    document.body.append(this.infobulle);
+  /** Petit ecran : un clic hors du menu le referme. */
+  clicPage(cible: EventTarget | null): void {
+    if (window.innerWidth > 768 || document.body.classList.contains('sidebar-collapse')) return;
+    if (cible instanceof Element && cible.closest('.main-sidebar, .sidebar-toggle')) return;
+    this.fermer();
+    this.iconeActive.set(null);
   }
 }

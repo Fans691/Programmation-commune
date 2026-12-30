@@ -1,0 +1,24 @@
+@if (analyse(); as a) {
+  <h1 apj-titre>{{ a.titre }}</h1>
+  <apj-filtre-periode [periode]="periode()" />
+  <apj-cadre>
+    <table [apj-chiffres]="a.chiffres"></table>
+    <p class="help-block">
+      Montants facturés TTC. Ce qui est réellement encaissé ou payé est dans <a routerLink="/tresorerie/budget">Recettes et dépenses</a>.
+    </p>
+  </apj-cadre>
+  <apj-cadre>
+    <h4>Évolution par mois</h4>
+    @if (a.series; as series) {
+      <apj-graphique-mois [series]="series" />
+    } @else {
+      <p><i>Aucune facture sur la période</i></p>
+    }
+  </apj-cadre>
+  @for (r of a.repartitions; track r.colonnes[0]) {
+    <apj-cadre>
+      <h4>Par {{ r.colonnes[0].toLowerCase() }}</h4>
+      <table [apj-repartition]="r"></table>
+    </apj-cadre>
+  }
+}

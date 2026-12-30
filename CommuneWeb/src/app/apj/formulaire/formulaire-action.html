@@ -1,0 +1,12 @@
+@if (formulaire(); as f) {
+  <form (ngSubmit)="envoyer()">
+    <div class="col-md-12 cardradius">
+      <apj-champs [champs]="f.rendus" [valeurs]="valeurs()" />
+      <div class="box-footer borderless nopadding" style="margin-top: 1rem">
+        <button type="submit" class="btn btn-primary pull-right" style="margin-right: 0" [disabled]="envoi.enCours()">
+          {{ description().libelle }}
+        </button>
+      </div>
+    </div>
+  </form>
+}

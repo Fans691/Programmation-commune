@@ -2,27 +2,39 @@
 // Chemin = ancienne page JSP sans ".jsp" (module.jsp?but=commune/commune-liste.jsp -> /app/commune/commune-liste).
 // Le menu dynamique (MENUDYNAMIQUE.HREF) est converti en page ; une entree dont la page n'existe pas est masquee.
 
-import { Page, page } from './apj';
+import { inject } from '@angular/core';
+import { Router, Routes } from '@angular/router';
+import { page, session } from './apj';
+import { Gabarit } from './layout/gabarit';
+import { Accueil } from './pages/accueil';
 import * as achatCommande from './pages/achat/commande';
 import * as achatDemande from './pages/achat/demande';
 import * as achatFacture from './pages/achat/facture';
 import * as fournisseur from './pages/achat/fournisseur';
-import { ActeChoix, ActeListe, ActeSaisie } from './pages/acte/acte';
+import { ActeListe } from './pages/acte/acte';
+import { ActeChoix } from './pages/acte/acte-choix';
 import { ActeFiche } from './pages/acte/acte-fiche';
+import { ActeSaisie } from './pages/acte/acte-saisie';
 import { BudgetPage } from './pages/acte/budget';
 import { MouvementListe, TypeActeFiche, TypeActeListe, TypeActeSaisie } from './pages/acte/typeacte';
+import { Analyse } from './pages/commerce/analyse';
+import { ACHAT, VENTE } from './pages/commerce/commun';
 import { CommuneFiche, CommuneListe, CommuneSaisie, FokontanyFiche, FokontanyListe, FokontanySaisie } from './pages/commune/commune';
-import { HabitationListe, HabitationSaisie, LogementCarte, LogementFiche, LogementListe, LogementSaisie } from './pages/commune/logement';
-import { PersonneFiche, PersonneListe, PersonneSaisie } from './pages/commune/personne';
-import { AnalyseAchats, AnalyseVentes } from './pages/commerce/analyse';
-import { Accueil } from './pages/connexion';
+import { HabitationListe, HabitationSaisie, LogementFiche, LogementListe, LogementSaisie } from './pages/commune/logement';
+import { LogementCarte } from './pages/commune/logement-carte';
+import { PersonneListe } from './pages/commune/personne';
+import { PersonneFiche } from './pages/commune/personne-fiche';
+import { PersonneSaisie } from './pages/commune/personne-saisie';
+import { Connexion } from './pages/connexion';
 import * as article from './pages/stock/article';
 import * as stock from './pages/stock/stock';
+import { Budget } from './pages/tresorerie/budget';
 import * as tresorerie from './pages/tresorerie/tresorerie';
 import * as venteCommande from './pages/vente/commande';
 import * as venteFacture from './pages/vente/facture';
 
-export const PAGES_APPLICATION: Page[] = [
+/** Pages du module, affichees dans le gabarit (menu, en-tete, pied). */
+const PAGES: Routes = [
   page('accueil', 'Accueil', Accueil),
   // territoire et population
   page('commune/commune-liste', 'Communes', CommuneListe),
@@ -64,7 +76,7 @@ export const PAGES_APPLICATION: Page[] = [
   page('vente/commande-saisie', 'Devis', venteCommande.CommandeSaisie),
   page('vente/commande-liste', 'Devis et commandes', venteCommande.CommandeListe),
   page('vente/commande-fiche', 'Devis ou commande', venteCommande.CommandeFiche),
-  page('vente/analyse', 'Analyse des ventes', AnalyseVentes),
+  page('vente/analyse', 'Analyse des ventes', Analyse, { cote: VENTE }),
   // achats : demande -> bon de commande -> reception -> facture du fournisseur -> paiement, avoir
   page('achat/demande-saisie', "Demande d'achat", achatDemande.DemandeSaisie),
   page('achat/demande-liste', "Demandes d'achat", achatDemande.DemandeListe),
@@ -85,7 +97,7 @@ export const PAGES_APPLICATION: Page[] = [
   page('achat/fournisseur-saisie', 'Fournisseur', fournisseur.FournisseurSaisie),
   page('achat/fournisseur-liste', 'Fournisseurs', fournisseur.FournisseurListe),
   page('achat/fournisseur-fiche', 'Fournisseur', fournisseur.FournisseurFiche),
-  page('achat/analyse', 'Analyse des achats', AnalyseAchats),
+  page('achat/analyse', 'Analyse des achats', Analyse, { cote: ACHAT }),
   // stock : articles, etat, mouvements, bons
   page('stock/etat-liste', 'État du stock', stock.EtatListe),
   page('stock/mouvement-liste', 'Mouvements de stock', stock.MouvementListe),
@@ -98,7 +110,7 @@ export const PAGES_APPLICATION: Page[] = [
   page('stock/categorie-liste', 'Catégories', article.CategorieListe),
   page('stock/categorie-fiche', 'Catégorie', article.CategorieFiche),
   // tresorerie : toutes les entrees et sorties d'argent (actes, ventes, achats, divers)
-  page('tresorerie/budget', 'Recettes et dépenses', tresorerie.Budget),
+  page('tresorerie/budget', 'Recettes et dépenses', Budget),
   page('tresorerie/journal', 'Journal de caisse', tresorerie.JournalListe),
   page('tresorerie/mouvement-fiche', 'Mouvement de caisse', tresorerie.MouvementFiche),
   page('tresorerie/operation-saisie', 'Opération diverse', tresorerie.OperationSaisie),
@@ -106,4 +118,17 @@ export const PAGES_APPLICATION: Page[] = [
   page('tresorerie/caisse-saisie', 'Caisse', tresorerie.CaisseSaisie),
   page('tresorerie/caisse-liste', 'Caisses', tresorerie.CaisseListe),
   page('tresorerie/caisse-fiche', 'Caisse', tresorerie.CaisseFiche),
+];
+
+/** Pages du module : utilisateur connecte obligatoire, sinon page de connexion. */
+async function connecte() {
+  const routeur = inject(Router);
+  return (await session.verifier()) || routeur.createUrlTree(['/']);
+}
+
+export const routes: Routes = [
+  { path: '', pathMatch: 'full', title: 'Connexion', component: Connexion },
+  { path: '', component: Gabarit, canActivate: [connecte], children: PAGES },
+  // page inconnue
+  { path: '**', redirectTo: 'accueil' },
 ];

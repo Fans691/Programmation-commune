@@ -1,8 +1,8 @@
 // Fournisseurs de la commune.
 
-import { ariary, bouton, choix, el, onglet, ongletListe, pageFiche, pageListe, pageSaisie } from '../../apj';
+import { ariary, attention, bouton, choix, contenu, info, onglet, ongletListe, pageFiche, pageListe, pageSaisie } from '../../apj';
 import { ACHAT } from '../commerce/commun';
-import { ongletReleve } from '../commerce/releve';
+import { Releve } from '../commerce/releve';
 
 /** achat/fournisseur-liste : fournisseurs, ce que la commune leur a achete et leur doit (vue ACHAT_FOURNISSEUR_LIB). */
 export const FournisseurListe = pageListe({
@@ -54,14 +54,9 @@ export const FournisseurFiche = pageFiche({
   titre: (f) => 'Fournisseur ' + f.nom,
   classe: 'achat.FournisseurLib',
   retour: 'achat/fournisseur-liste',
-  bandeau: (f) => [
-    f.montant_du > 0 && el('div.alert.alert-warning', 'Reste à payer : ', el('b', ariary(f.montant_du))),
-    f.trop_paye > 0 &&
-      el(
-        'div.alert.alert-info',
-        'Avoir disponible (à se faire rembourser, ou à utiliser sur une facture) : ',
-        el('b', ariary(f.trop_paye)),
-      ),
+  message: (f) => [
+    f.montant_du > 0 && attention(`Reste à payer : **${ariary(f.montant_du)}**`),
+    f.trop_paye > 0 && info(`Avoir disponible (à se faire rembourser, ou à utiliser sur une facture) : **${ariary(f.trop_paye)}**`),
   ],
   champs: {
     nom: 'Nom',
@@ -129,6 +124,10 @@ export const FournisseurFiche = pageFiche({
         vide: 'Aucun bon de commande',
       }),
     ),
-    onglet('releve', 'Relevé de compte', ongletReleve(ACHAT)),
+    onglet(
+      'releve',
+      'Relevé de compte',
+      contenu(Releve, (id) => ({ cote: ACHAT, id })),
+    ),
   ],
 });

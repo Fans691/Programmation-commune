@@ -1,6 +1,6 @@
 // Types d'actes (tarifs) et mouvements de la population : pages decrites, affichees par le moteur (apj/).
 
-import { ariary, bouton, choix, intervalle, liste, pageFiche, pageListe, pageSaisie } from '../../apj';
+import { ariary, bouton, choix, info, intervalle, liste, pageFiche, pageListe, pageSaisie } from '../../apj';
 
 /** acte/typeacte-liste : types d'actes et tarifs (vue TYPE_ACTE_LIB). */
 export const TypeActeListe = pageListe({
@@ -73,7 +73,7 @@ export const TypeActeFiche = pageFiche({
   resume: async (type, apj) => {
     const valides = await apj.tout('acte.ActeCivil', { eq_etat: 11, eq_id_type_acte: type.id });
     const recette = valides.reduce((total, acte) => total + Number(acte.montant ?? 0), 0);
-    return { texte: valides.length + ' acte(s) validé(s), recette totale', valeur: ariary(recette) };
+    return info(`${valides.length} acte(s) validé(s), recette totale : **${ariary(recette)}**`);
   },
   boutons: [
     { ...bouton('Modifier (prix...)', 'acte/typeacte-saisie', (type) => ({ acte: 'update', id: type.id })), style: 'secondary' },

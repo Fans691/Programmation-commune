@@ -1,0 +1,5 @@
+@if (valeur().lien; as lien) {
+  <a [routerLink]="lien.page" [queryParams]="lien.params">{{ valeur().texte }}</a>
+} @else {
+  {{ valeur().texte }}
+}

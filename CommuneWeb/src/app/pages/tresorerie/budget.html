@@ -1,0 +1,36 @@
+@if (budget(); as b) {
+  <h1 apj-titre>Recettes et dépenses de la commune</h1>
+  <apj-filtre-periode [periode]="periode()" />
+  <apj-cadre>
+    <table [apj-chiffres]="b.chiffres"></table>
+    <p class="help-block">
+      Argent réellement reçu et payé. Les virements entre caisses ne comptent pas. Détail des actes :
+      <a routerLink="/acte/budget">recettes des actes</a>.
+    </p>
+  </apj-cadre>
+  <apj-cadre>
+    <h4>Évolution par mois</h4>
+    @if (b.series; as series) {
+      <apj-graphique-mois [series]="series" />
+    } @else {
+      <p><i>Rien sur la période</i></p>
+    }
+  </apj-cadre>
+  <apj-cadre>
+    <h4>Recettes par origine</h4>
+    <table [apj-repartition]="b.recettes"></table>
+  </apj-cadre>
+  <apj-cadre>
+    <h4>Dépenses par origine</h4>
+    <table [apj-repartition]="b.depenses"></table>
+  </apj-cadre>
+  <apj-cadre>
+    <h4>Caisses</h4>
+    <table [apj-tableau]="caisses" [lignes]="b.caisses" vide="Aucune caisse" condense></table>
+  </apj-cadre>
+  <apj-cadre>
+    <h4>Dernières opérations</h4>
+    <table [apj-tableau]="operations" [lignes]="b.dernieres" vide="Aucune opération" condense></table>
+    <a routerLink="/tresorerie/journal">Voir tout le journal</a>
+  </apj-cadre>
+}

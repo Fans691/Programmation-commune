@@ -1,6 +1,20 @@
 // Articles et services vendus ou achetes par la commune, et leurs categories.
 
-import { apj, ariary, bouton, choix, el, liste, nombre, onglet, ongletListe, pageFiche, pageListe, pageSaisie } from '../../apj';
+import {
+  apj,
+  ariary,
+  attention,
+  bouton,
+  choix,
+  info,
+  liste,
+  nombre,
+  onglet,
+  ongletListe,
+  pageFiche,
+  pageListe,
+  pageSaisie,
+} from '../../apj';
 import { ACHAT, VENTE, fichePiece } from '../commerce/commun';
 
 const CATEGORIE = liste('Catégorie', 'article.CategorieArticle', 'nom');
@@ -67,24 +81,17 @@ export const ArticleFiche = pageFiche({
   titre: (a) => a.libelle,
   classe: 'article.ArticleLib',
   retour: 'stock/article-liste',
-  bandeau: async (a) => {
-    if (a.est_stocke !== 1) return el('div.alert.alert-info', 'Service : il se vend ou s’achète sans stock.');
+  message: async (a) => {
+    if (a.est_stocke !== 1) return info('Service : il se vend ou s’achète sans stock.');
     const etats = await apj.tout('stock.EtatStock', { eq_id_article: a.id, ordre: 'nom_commune' });
-    if (etats.length === 0)
-      return el('div.alert.alert-warning', 'Aucun stock : il entre par une réception, une facture directe ou une entrée diverse.');
-    return el(
-      'div.alert',
-      { class: etats.some((s) => s.situation !== 'Suffisant') ? 'alert-warning' : 'alert-info' },
-      etats.map((s) =>
-        el(
-          'div',
-          el('b', s.nom_commune),
-          ` : ${nombre(s.quantite)} en stock, ${nombre(s.reserve)} vendu(s) à livrer, `,
-          el('b', nombre(s.disponible) + ' disponible(s)'),
-          ` — ${s.situation.toLowerCase()} — valeur ${ariary(s.valeur)}`,
-        ),
-      ),
+    if (etats.length === 0) return attention('Aucun stock : il entre par une réception, une facture directe ou une entrée diverse.');
+    // une ligne par commune
+    const lignes = etats.map(
+      (s) =>
+        `**${s.nom_commune}** : ${nombre(s.quantite)} en stock, ${nombre(s.reserve)} vendu(s) à livrer, ` +
+        `**${nombre(s.disponible)} disponible(s)** — ${s.situation.toLowerCase()} — valeur ${ariary(s.valeur)}`,
     );
+    return (etats.some((s) => s.situation !== 'Suffisant') ? attention : info)(lignes.join('\n'));
   },
   champs: {
     code: 'Code',

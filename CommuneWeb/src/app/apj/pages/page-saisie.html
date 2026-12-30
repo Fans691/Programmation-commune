@@ -1,0 +1,23 @@
+@if (d(); as d) {
+  @let titre = (id() && d.titreModif) || d.titre;
+  @if (d.precedent; as precedent) {
+    <h1 apj-titre [retour]="precedent.page" [params]="precedent.params">{{ titre }}</h1>
+  } @else {
+    <h1>{{ titre }}</h1>
+  }
+  @if (d.texte) {
+    <p>{{ d.texte }}</p>
+  }
+  <apj-messages [messages]="d.message" />
+  @switch (genre()) {
+    @case ('saisie') {
+      <apj-formulaire [description]="d" [id]="id()" [adresse]="adresse()" />
+    }
+    @case ('saisieLignes') {
+      <apj-formulaire-lignes [description]="d" [id]="id()" [adresse]="p()" />
+    }
+    @case ('action') {
+      <apj-formulaire-action [description]="d" />
+    }
+  }
+}

@@ -1,16 +1,13 @@
 // Stock : etat par commune, mouvements, bons (livraison, reception, retour, ajustement), entrees, sorties et inventaire.
 
 import {
-  Enfant,
   Ligne,
-  ParamsPage,
   annulation,
   apj,
+  attention,
   aujourdhui,
   bouton,
   choix,
-  el,
-  formulaireLignes,
   intervalle,
   liste,
   nombre,
@@ -18,11 +15,10 @@ import {
   pageFiche,
   pageListe,
   pageSaisieLignes,
-  tableau,
-  titre,
 } from '../../apj';
-import { COMMUNE, quantite, valide } from '../commerce/commun';
+import { COMMUNE, valide } from '../commerce/commun';
 import { documentImprime } from '../commerce/document';
+import { ArticlesBon } from './bon-articles';
 
 /** stock/etat-liste : quantite, reserve et disponible par commune et par article (vue STOCK_ETAT). */
 export const EtatListe = pageListe({
@@ -100,10 +96,12 @@ export const MouvementListe = pageListe({
  * stock/ajustement-saisie : mouvement qui ne vient ni d'une vente ni d'un achat. Inventaire : on saisit la quantite
  * comptee, l'ecart avec le stock calcule est corrige.
  */
-export async function AjustementSaisie(p: ParamsPage): Promise<Enfant> {
+export const AjustementSaisie = pageSaisieLignes(async () => {
   const stock = new Map((await apj.tout('stock.EtatStock')).map((s) => [s.id_commune + '|' + s.id_article, Number(s.quantite)]));
-  const page = pageSaisieLignes({
-    titre: '',
+  return {
+    titre: 'Entrée, sortie ou inventaire',
+    precedent: { page: 'stock/etat-liste' },
+    texte: "L'opération prend effet dès l'enregistrement. En cas d'erreur, elle s'annule depuis la fiche du bon.",
     classe: 'stock.Ajustement',
     champs: {
       type_bon: choix(
@@ -132,13 +130,8 @@ export async function AjustementSaisie(p: ParamsPage): Promise<Enfant> {
       calculs: { stock: ['En stock', (l, bon) => nombre(stock.get(bon.id_commune + '|' + l.id_article) ?? 0)] },
     },
     retour: 'stock/bon-fiche',
-  });
-  return [
-    titre('Entrée, sortie ou inventaire', 'stock/etat-liste'),
-    el('p', "L'opération prend effet dès l'enregistrement. En cas d'erreur, elle s'annule depuis la fiche du bon."),
-    await formulaireLignes(page, undefined, p),
-  ];
-}
+  };
+});
 
 // ===================== fiche d'un bon =====================
 
@@ -164,29 +157,14 @@ const deType =
   (b: Ligne) =>
     valide(b) && types.includes(b.type_bon);
 
-async function Articles(id: string): Promise<Enfant> {
-  const lignes = await apj.tout('stock.BonLigneLib', { eq_id_bon: id, ordre: 'id' });
-  return el(
-    'div.box-body',
-    tableau(
-      {
-        colonnes: { designation: 'Article', nombre: 'Quantité', entree: 'Entrée en stock', sortie: 'Sortie du stock' },
-        liens: { designation: { page: 'stock/article-fiche', valeur: 'id_article' } },
-      },
-      lignes.map((l) => ({ ...l, nombre: quantite(l) })),
-      { condense: true },
-    ),
-    lignes.some((l) => l.est_stocke !== 1) &&
-      el('p.help-block', 'Un service n’a pas d’effet sur le stock : le bon atteste que le travail est fait.'),
-  );
-}
-
-async function DocumentBon(id: string): Promise<Enfant> {
+/** Onglet « Document (impression) » : bon de livraison, de reception... */
+const documentBon = documentImprime(async (id) => {
   const [{ objet: b }, lignes] = await Promise.all([
     apj.objet('stock.BonLib', id),
     apj.tout('stock.BonLigneLib', { eq_id_bon: id, ordre: 'id' }),
   ]);
-  return documentImprime({
+  const client = ['LIVRAISON', 'RETOUR_CLIENT'].includes(b.type_bon);
+  return {
     titre: TITRES[b.type_bon].toUpperCase(),
     numero: b.numero,
     id_commune: b.id_commune,
@@ -194,23 +172,21 @@ async function DocumentBon(id: string): Promise<Enfant> {
       ['Date', b.date_bon],
       ['Document', b.numero_origine],
     ],
-    tiers: b.nom_tiers
-      ? { titre: ['LIVRAISON', 'RETOUR_CLIENT'].includes(b.type_bon) ? 'Client' : 'Fournisseur', lignes: [b.nom_tiers] }
-      : undefined,
+    tiers: b.nom_tiers ? { titre: client ? 'Client' : 'Fournisseur', lignes: [b.nom_tiers] } : undefined,
     lignes,
     prix: false,
     remarque: b.remarque,
     signatures: SIGNATURES[b.type_bon] ?? ['Pour la commune'],
     filigrane: b.etat === 0 ? 'ANNULÉ' : null,
-  });
-}
+  };
+});
 
 /** stock/bon-fiche : tout bon de stock ; il s'annule s'il ne depend pas d'un avoir ou d'une facture directe. */
 export const BonFiche = pageFiche({
   titre: (b) => `${TITRES[b.type_bon]} ${b.numero}`,
   classe: 'stock.BonLib',
   retour: 'stock/mouvement-liste',
-  bandeau: (b) => b.etat === 0 && el('div.alert.alert-warning', 'Bon annulé : il n’a plus d’effet sur le stock.'),
+  message: (b) => b.etat === 0 && attention('Bon annulé : il n’a plus d’effet sur le stock.'),
   champs: {
     type_lib: 'Opération',
     nom_commune: 'Commune',
@@ -265,5 +241,5 @@ export const BonFiche = pageFiche({
       si: (b) => b.type_bon === 'RETOUR_FOURNISSEUR',
     },
   ],
-  onglets: [onglet('articles', 'Articles', Articles), onglet('document', 'Document (impression)', DocumentBon)],
+  onglets: [onglet('articles', 'Articles', ArticlesBon), onglet('document', 'Document (impression)', documentBon)],
 });

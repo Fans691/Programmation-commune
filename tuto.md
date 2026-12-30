@@ -1,6 +1,6 @@
 # Tutoriel : ajouter un module à la Gestion de commune
 
-Ce guide montre, pas à pas, comment ajouter une fonctionnalité complète : la table dans la base, la classe métier en C#, puis l'affichage en TypeScript (liste avec filtres, saisie, modification, suppression, fiche, page personnalisée, menu).
+Ce guide montre, pas à pas, comment ajouter une fonctionnalité complète : la table dans la base, la classe métier en C#, puis l'affichage en Angular (liste avec filtres, saisie, modification, suppression, fiche, page personnalisée, menu).
 
 **Exemple suivi tout au long du guide : les équipements de la commune** (salles, terrains, matériel) **et leurs réservations**. Une personne réserve un équipement pour quelques jours. Le montant est calculé automatiquement (nombre de jours × tarif), et la réservation est ensuite payée ou annulée.
 
@@ -10,7 +10,7 @@ Ce guide montre, pas à pas, comment ajouter une fonctionnalité complète : la 
 1. La base : une migration
 2. Les classes métier (C#)
 3. L'API : rien à écrire (et comment l'affichage et le serveur communiquent)
-4. L'affichage (TypeScript) en détail : lister, filtrer, colonnes et liens, créer / modifier, fiche, boutons, page écrite en TypeScript, onglets, exemple complet, document à lignes
+4. L'affichage (Angular) en détail : lister, filtrer, colonnes et liens, créer / modifier, fiche, boutons, page Angular, onglets, exemple complet, document à lignes
 5. Déclarer les pages et le menu
 6. Compiler et tester
 7. Erreurs fréquentes
@@ -23,9 +23,9 @@ Ce guide montre, pas à pas, comment ajouter une fonctionnalité complète : la 
 ## 0. Comment l'application est organisée
 
 ```
- Base Oracle            Back-end C# (CommuneApp)                         Affichage TypeScript (CommuneWeb)
- ───────────            ────────────────────────                         ─────────────────────────────────
- tables, vues   <──>    Metier/<module>/*.cs        <──>  Web/Api/*.cs   <──>   src/app/pages/<module>/*.ts
+ Base Oracle            Back-end C# (CommuneApp)                         Affichage Angular (CommuneWeb)
+ ───────────            ────────────────────────                         ──────────────────────────────
+ tables, vues   <──>    Metier/<module>/*.cs        <──>  Web/Api/*.cs   <──>   src/app/pages/<module>/*.ts, *.html
  (Migrations/)          vos classes : règles métier      l'API JSON            vos pages : ce qu'on voit
                         (framework APJ)                  (déjà écrite)
 ```
@@ -35,7 +35,7 @@ Ce guide montre, pas à pas, comment ajouter une fonctionnalité complète : la 
 | Base de données | `Migrations/migrationJJMMAAAANNN.sql` | **Oui** : une migration par évolution (tables, vues, menu) |
 | Classes métier | `CommuneApp/Metier/<module>/` | **Oui** : une classe par table, les règles (contrôles, calculs) |
 | API (webservice JSON) | `CommuneApp/Web/Api/` | **Non** : elle sert automatiquement toutes vos classes |
-| Affichage | `CommuneWeb/src/app/pages/<module>/` + `src/app/routes.ts` | **Oui** : vos pages en TypeScript |
+| Affichage | `CommuneWeb/src/app/pages/<module>/` + `src/app/routes.ts` | **Oui** : vos pages Angular |
 | Framework APJ | `Framework/` | **Jamais** |
 
 ### Où est le code de l'API (le webservice) ?
@@ -532,7 +532,7 @@ Toujours doubler les apostrophes d'une valeur placée dans le SQL (`.Replace("'"
 
 Dès que la classe existe, l'affichage peut l'utiliser :
 
-| Besoin | Dans une page TypeScript | Côté serveur (framework) |
+| Besoin | Dans une page (`.ts`) | Côté serveur (framework) |
 |---|---|---|
 | liste paginée avec filtres | `pageListe({ classe: 'equipement.EquipementLib', ... })` ou `apj.rechercher(...)` | `/api/rechercher` → `UserEJB.getDataPage` |
 | toutes les lignes | `await apj.tout('equipement.ReservationLib', { eq_id_equipement: id })` | `/api/rechercher?npp=-1` → `getData` |
@@ -557,11 +557,11 @@ Filtres acceptés par `apj.rechercher` / `apj.tout` (`champ` = nom d'un champ de
 
 ### Comment les deux applications communiquent (le webservice)
 
-Il y a deux programmes : **l'affichage** (TypeScript, dans le navigateur) et **le back-end** (C#, sur le serveur). Ils se parlent par des requêtes HTTP qui renvoient du **JSON**. Voici le trajet complet quand une liste s'affiche :
+Il y a deux programmes : **l'affichage** (Angular, dans le navigateur) et **le back-end** (C#, sur le serveur). Ils se parlent par des requêtes HTTP qui renvoient du **JSON**. Voici le trajet complet quand une liste s'affiche :
 
 ```
-Navigateur (TypeScript)                                          Serveur (C#)
-───────────────────────                                          ────────────
+Navigateur (Angular)                                             Serveur (C#)
+────────────────────                                             ────────────
 1. la page demande les lignes
    apj.rechercher('equipement.EquipementLib', { crit_nom: 'Sal' })
       │  CommuneWeb/src/app/apj/api.ts
@@ -577,7 +577,7 @@ Navigateur (TypeScript)                                          Serveur (C#)
 7. réponse JSON  ◄────────────────────────────────────────────────────────────
    { "cle": "id", "champs": [...], "lignes": [ { "id": "EQP000001", "nom": "Salle des fetes", ... } ],
      "total": 1, "page": 1, "npp": 100, "sommes": {} }
-8. la page construit le tableau avec ces lignes (liste.ts)
+8. la page affiche le tableau avec ces lignes (apj/liste/liste.ts et liste.html)
 ```
 
 Le code, des deux côtés :
@@ -645,7 +645,7 @@ private void executer(HttpServletRequest req, HttpServletResponse resp, bool pos
 Dans la classe métier (voir `Equipement.occupation` ci-dessus) :
 
 ```csharp
-using CinemaApp.Web.Api;      // [ApiMethode] et Parametres
+using CommuneApp.Web.Api;      // [ApiMethode] et Parametres
 
 [ApiMethode]
 public static object occupation(Parametres p, string u, Connection c) {
@@ -664,21 +664,24 @@ public static object occupation(Parametres p, string u, Connection c) {
 
 ---
 
-## 4. L'affichage (TypeScript) en détail
+## 4. L'affichage (Angular) en détail
 
-C'est la partie que vous écrirez le plus souvent. Elle est dans `CommuneWeb/src/app/pages/<module>/`, un ou plusieurs fichiers `.ts` par module. Il n'y a **aucun HTML à écrire** : soit vous **décrivez** la page et le moteur la construit, soit vous la **construisez** vous-même en TypeScript avec `el(...)`.
+C'est la partie que vous écrirez le plus souvent. Elle est dans `CommuneWeb/src/app/pages/<module>/`. Il y a deux façons d'écrire une page :
+
+- la **décrire** (liste, saisie, fiche classiques) : quelques lignes de TypeScript, aucun HTML, le moteur l'affiche (4.2 à 4.7) ;
+- l'écrire en **Angular** quand elle est particulière : un fichier `.ts` (les données, les actions) et un fichier `.html` (ce qu'on voit) (4.8).
 
 ### 4.1 Comment une page s'affiche
 
 1. L'utilisateur ouvre une adresse : `http://localhost:5080/app/equipement/equipement-fiche?id=EQP000001`.
-2. Le moteur cherche la page `equipement/equipement-fiche` dans `src/app/routes.ts` (étape 5).
-3. Il lit les **paramètres de l'adresse** (ce qui suit `?`) : ici `{ id: 'EQP000001' }`. C'est l'équivalent de `request.getParameter("id")` en JSP.
-4. Il construit la page :
-   - si c'est une **description** (`pageListe`, `pageSaisie`, `pageFiche`), le moteur appelle l'API et construit tout seul ;
-   - si c'est une **fonction**, il l'appelle avec les paramètres, et elle renvoie l'affichage.
+2. Angular cherche la page `equipement/equipement-fiche` dans `src/app/routes.ts` (étape 5).
+3. La page reçoit les **paramètres de l'adresse** (ce qui suit `?`) : ici `id` = `EQP000001`. C'est l'équivalent de `request.getParameter("id")` en JSP.
+4. La page lit ses données par l'API et s'affiche :
+   - si c'est une **description** (`pageListe`, `pageSaisie`, `pageFiche`), le moteur (`src/app/apj/`) fait tout ;
+   - si c'est un **composant Angular**, c'est son fichier `.html` qui est affiché.
 5. La page remplace la précédente dans le gabarit APJ (en-tête, menu, pied restent en place). Le bouton « Précédent » du navigateur fonctionne.
 
-Chaque clic sur un lien, un bouton, un filtre, une page de résultats ou un onglet change l'adresse, et la page est reconstruite. Une adresse de liste filtrée (par exemple `?crit_nom=Sal&ordre=nom+desc`) peut donc être copiée, mise en favori ou envoyée : elle rouvre la même liste.
+Chaque clic sur un lien, un bouton, un filtre, une page de résultats ou un onglet change l'adresse, et la page suit. Une adresse de liste filtrée (par exemple `?crit_nom=Sal&ordre=nom%20desc`) peut donc être copiée, mise en favori ou envoyée : elle rouvre la même liste.
 
 Un fichier de pages commence toujours par importer ce qu'il utilise depuis le moteur :
 
@@ -686,7 +689,7 @@ Un fichier de pages commence toujours par importer ce qu'il utilise depuis le mo
 import { bouton, choix, intervalle, liste, pageFiche, pageListe, pageSaisie } from '../../apj';
 ```
 
-Le moteur (`src/app/apj/`) contient tout : les descriptions, les blocs, `el`, l'accès à l'API (`apj`), les formats (`ariary`, `aujourdhui`...). L'éditeur (VS Code) complète les noms et signale les erreurs de frappe.
+Le moteur (`src/app/apj/`) contient tout : les descriptions, les blocs du gabarit, l'accès à l'API (`apj`), les formats (`ariary`, `aujourdhui`...). L'éditeur (VS Code) complète les noms et signale les erreurs de frappe.
 
 ---
 
@@ -729,7 +732,7 @@ Ce que l'utilisateur obtient, sans rien écrire de plus :
 | bouton **Exporter** | csv, xml ou pdf, page actuelle ou toutes les données | — |
 | **Recherche par mots-clés** | cherche le texte dans toutes les colonnes texte | `motscles=Sal` |
 | **Récapitulation** | nombre de lignes et totaux (`somme`) | — |
-| clic sur un **titre de colonne** | trie par cette colonne (croissant, puis décroissant) | `ordre=nom+asc` |
+| clic sur un **titre de colonne** | trie par cette colonne (croissant, puis décroissant) | `ordre=nom%20asc` |
 | **pagination** en bas | page suivante / précédente, résultats par page | `page=2`, `npp=25` |
 
 ---
@@ -789,7 +792,7 @@ filtres: (id) => ({ eq_id_personne: id }),
 // liste déroulante : seulement les personnes vivantes
 liste('Personne', 'personne.PersonneLib', 'nom_complet', { criteres: { null_date_deces: 1 } }),
 
-// dans une page écrite en TypeScript
+// dans une page Angular (4.8)
 const lignes = await apj.tout('equipement.ReservationLib', { eq_id_equipement: id, min_date_debut: '01/01/2026', ordre: 'date_debut' });
 ```
 
@@ -830,7 +833,7 @@ const TYPES: [string, string][] = [
 | rôle | la **valeur** : enregistrée dans la colonne, envoyée dans le filtre | le **texte** que l'utilisateur lit dans la liste déroulante |
 | où on la retrouve | base (`TYPE_EQUIPEMENT = 'SALLE'`), adresse (`crit_type_equipement=SALLE`) | seulement à l'écran |
 
-**2. Qui décide des valeurs permises ?** Pas le TypeScript (l'affichage peut être contourné). Les règles sont dans la base et dans la classe C# :
+**2. Qui décide des valeurs permises ?** Pas l'affichage (il peut être contourné). Les règles sont dans la base et dans la classe C# :
 
 | Endroit | Code | Rôle |
 |---|---|---|
@@ -866,7 +869,7 @@ colonnes: { nom: 'Équipement', type_lib: 'Type', ... },        // + private str
 
 ##### Correspondance avec les critères de `PageRecherche` (JSP)
 
-| Dans une page JSP (`affichage.PageRecherche`) | Dans `pageListe` (TypeScript) | Filtre |
+| Dans une page JSP (`affichage.PageRecherche`) | Dans `pageListe` | Filtre |
 |---|---|---|
 | critère simple (liste des critères, `listeCrt`) | `nom: 'Nom'` | contient (texte), égal (date, nombre) |
 | critère en intervalle (`listeInt`) | `capacite: intervalle('Capacité de', 'à')` | entre les deux bornes |
@@ -1043,6 +1046,18 @@ Les différentes façons de décrire un champ :
 | `{ libelle: 'Date', defaut: aujourdhui }` | valeur proposée à la création (texte, ou fonction appelée à l'ouverture) |
 | `{ libelle: 'Observation', saisie: 'zone' }` | texte sur plusieurs lignes |
 
+Des champs qui ne sont pas ceux d'une classe (un virement entre deux caisses...) s'envoient à une méthode `[ApiMethode]` avec `pageAction` :
+
+```ts
+export const VirementSaisie = pageAction({
+  titre: 'Virement entre caisses',
+  champs: { id_depart: caisses(), id_arrivee: caisses(), montant: 'Montant (Ar)', date_mouvement: { libelle: 'Date', saisie: 'date', defaut: aujourdhui } },
+  libelle: 'Enregistrer le virement',                                          // texte du bouton
+  action: (v) => apj.executer('caisse.MouvementCaisse', 'virer', v),           // v = les valeurs saisies
+  apres: { page: 'tresorerie/journal' },                                       // page ouverte ensuite
+});
+```
+
 Comportements importants :
 
 - **Tous les champs de la classe sont affichés** : ceux de `champs` d'abord, dans l'ordre, puis les autres avec leur nom de colonne. Mettez dans `caches` ceux que l'utilisateur ne doit pas saisir (calculés, état, utilisateur). La clé (`id`) n'est jamais affichée.
@@ -1068,7 +1083,8 @@ export const EquipementFiche = pageFiche({
   masques: ['id_fokontany'],                       // champs à ne pas afficher
   liens: { nom_fokontany: { page: 'commune/fokontany-fiche', valeur: 'id_fokontany' } },
   voir: [bouton('Voir le fokontany', 'commune/fokontany-fiche', (e) => ({ id: e.id_fokontany }))],
-  resume: async (equipement, apj) => ({ texte: 'Recette', valeur: '45 000 Ar' }),
+  message: (e) => e.nb_reservation === 0 && attention('Jamais réservé.'),
+  resume: async (equipement, apj) => info('Recette : **45 000 Ar**'),
   modifier: 'equipement/equipement-saisie',        // bouton Modifier -> ?acte=update&id=...
   supprimer: { classe: 'equipement.Equipement', question: 'Supprimer cet équipement ?' },
   boutons: [bouton('Nouvelle réservation', 'equipement/reservation-saisie', (e) => ({ id_equipement: e.id }))],
@@ -1082,7 +1098,8 @@ export const EquipementFiche = pageFiche({
 | `masques` | champs cachés (identifiants techniques, champs internes) ; la clé `id` est toujours cachée |
 | `liens` | rend un champ cliquable (même écriture que dans une liste, 4.4) |
 | `voir` | liens sous les détails (« Voir le fokontany · Voir sur la carte ») |
-| `resume` | encadré bleu « texte : **valeur** », calculé à l'ouverture (souvent par une méthode `[ApiMethode]` : `await apj.appeler(...)`) |
+| `message` | message encadré en tête de la fiche : `info(...)` bleu, `attention(...)` orange, `succes(...)` vert, `danger(...)` rouge ; `**texte**` = en gras ; `condition && attention(...)` = seulement si c'est vrai ; plusieurs messages : un tableau `[ ..., ... ]` |
+| `resume` | message sous les détails, calculé à l'ouverture (souvent par une méthode `[ApiMethode]` : `await apj.appeler(...)`) |
 | `modifier` | page de saisie : bouton **Modifier** |
 | `supprimer` | bouton **Supprimer** (rouge, à gauche) : confirmation, puis `controlerDelete` de la classe ; `classe` = la classe de la **table** |
 | `boutons` | autres boutons du pied, de gauche à droite |
@@ -1115,88 +1132,137 @@ Le bouton est un vrai lien : Ctrl + clic l'ouvre dans un nouvel onglet.
 
 ---
 
-### 4.8 Écrire une page en TypeScript
+### 4.8 Écrire une page Angular
 
-Quand une description ne suffit pas (un bandeau calculé, des boutons selon l'état, un tableau particulier), on écrit une **fonction**. Elle reçoit les paramètres de l'adresse et renvoie ce qu'il faut afficher.
+Quand une description ne suffit pas (un message avec des liens, un tableau particulier, un formulaire en plusieurs parties), on écrit un **composant Angular** : deux fichiers du même nom, un `.ts` et un `.html`.
+
+**`reservation-fiche.ts`** : les données et les actions.
 
 ```ts
-export async function ReservationFiche(p: ParamsPage): Promise<Enfant> {
-  // 1. lire les données (si l'appel échoue : alerte puis page précédente, automatiquement)
-  const fiche = await apj.objet('equipement.ReservationLib', p['id']);
-  const r = fiche.objet;                                   // les champs : r.montant, r.etat, r.nom_equipement...
+@Component({ imports: [BLOCS], templateUrl: './reservation-fiche.html', host: { class: 'content-wrapper' } })
+export class ReservationFiche {
+  // 1. le paramètre de l'adresse qui porte le même nom : ?id=RSV000001
+  readonly id = input<string>();
 
-  // 2. préparer (calculs d'affichage seulement ; les règles métier restent en C#)
-  const nonPayee = r.etat === 1;
+  // 2. les données (si l'appel échoue : message, puis page précédente, automatiquement)
+  protected readonly fiche = charger(() => apj.objet('equipement.ReservationLib', this.id()));
 
-  // 3. renvoyer l'affichage : une liste d'éléments, de haut en bas
-  return [
-    titre('Réservation ' + r.id, 'equipement/reservation-liste'),
-    boite(
-      nonPayee && el('div.alert.alert-warning', 'Non payée : ', el('b', ariary(r.montant))),
-      details(fiche, { libelles: LIBELLES }),
-      pied(BOUTONS, r),
-    ),
-  ];
+  // 3. ce qui ne change pas : libellés, boutons
+  protected readonly libelles = { nom_equipement: 'Équipement', nom_personne: 'Personne', montant: 'Montant (Ar)' };
+  protected readonly boutons = [bouton('Équipement', 'equipement/equipement-fiche', (r) => ({ id: r.id_equipement }))];
 }
 ```
 
-**Lire des données** (toutes ces fonctions s'utilisent avec `await`) :
+**`reservation-fiche.html`** : ce qu'on voit, de haut en bas.
+
+```html
+@if (fiche(); as f) {
+  <h1 apj-titre retour="equipement/reservation-liste">Réservation {{ f.objet.id }}</h1>
+  <apj-boite>
+    @if (f.objet.etat === 1) {
+      <div class="alert alert-warning">Non payée : <b>{{ f.objet.montant | ariary }}</b></div>
+    }
+    <apj-details [fiche]="f" [libelles]="libelles" />
+    <apj-pied [boutons]="boutons" [objet]="f.objet" />
+  </apj-boite>
+}
+```
+
+La ligne `@Component` est toujours la même :
+
+| Partie | Rôle |
+|---|---|
+| `imports: [BLOCS]` | permet d'écrire dans le `.html` les blocs du gabarit, les liens, les champs de saisie et les formats |
+| `templateUrl: './reservation-fiche.html'` | le fichier `.html` de la page |
+| `host: { class: 'content-wrapper' }` | `content-wrapper` pour une page, `box-body` pour un onglet de fiche (4.9) |
+
+Une valeur du `.ts` qui peut changer se lit **avec des parenthèses** : `fiche()`, `this.id()`. Une valeur fixe se lit sans : `libelles`, `boutons`. `protected` = utilisée seulement par le `.html` de la page.
+
+**Lire des données** (dans `charger(() => ...)`, ou avec `await`) :
 
 | Fonction | Renvoie |
 |---|---|
-| `apj.objet('module.ClasseLib', id)` | `{ objet, champs }` : un objet (`objet.nom`...) et la description de ses champs (pour `details`) |
+| `apj.objet('module.ClasseLib', id)` | `{ objet, champs }` : un objet (`objet.nom`...) et la description de ses champs (pour `<apj-details>`) |
 | `apj.tout('module.ClasseLib', { eq_x: ..., ordre: '...' })` | toutes les lignes filtrées : un tableau d'objets |
 | `apj.rechercher('module.ClasseLib', { ..., page: 1, npp: 25 })` | une page : `{ lignes, total, sommes }` |
 | `apj.liste('module.Classe', 'nom')` | options d'une liste déroulante : `[{ valeur, libelle }]` |
 | `apj.appeler('module.Classe', 'methode', { ... })` | le résultat d'une méthode `[ApiMethode]` (lecture) |
 | `apj.get('/api/...', { ... })` | une servlet particulière |
 
-**Construire l'affichage** avec `el(...)` :
+Plusieurs lectures, ou un calcul d'affichage (les règles métier restent en C#) :
 
 ```ts
-el('h4', 'Réservations')                                          // <h4>Réservations</h4>
-el('div.alert.alert-info', 'Total : ', el('b', '45 000 Ar'))      // classes après des points, plusieurs enfants
-el('a.btn.btn-primary', { href: '#', onclick: () => payer() }, 'Payer')    // attributs et événements dans { }
-el('input#nom.form-control', { type: 'text', name: 'nom', value: 'Salle' }) // identifiant après #
-el('ul', lignes.map((l) => el('li', l.nom)))                      // une liste : un tableau d'enfants
-nonPayee && el('span.text-danger', 'Non payée')                   // condition : si faux, rien n'est affiché
+protected readonly d = charger(async () => {
+  const id = this.id();                                     // lire les paramètres avant le premier await
+  const fiche = await apj.objet('equipement.EquipementLib', id);
+  const reservations = await apj.tout('equipement.ReservationLib', { eq_id_equipement: id });
+  return { fiche, reservations, total: somme(reservations, 'montant') };
+});
 ```
 
-La première partie (`'div.alert.alert-info'`) est la balise puis les classes CSS du gabarit APJ : reprenez celles des pages existantes (`box`, `alert alert-info`, `btn btn-primary`, `table table-striped table-bordered`...).
+**Écrire l'affichage** (fichier `.html`) :
 
-**Les blocs du gabarit** (déjà construits, à préférer à `el` quand ils existent) :
+| Écriture | Effet |
+|---|---|
+| `{{ r.nom_personne }}` | affiche une valeur |
+| `{{ r.montant \| ariary }}`, `{{ r.nb_jours \| nombre }}` | formats : `45 000 Ar`, `45 000` |
+| `@if (r.etat === 1) { ... } @else { ... }` | affiche selon une condition |
+| `@for (l of d.reservations; track l.id) { <li>{{ l.nom_personne }}</li> } @empty { Aucune }` | répète pour chaque ligne (`track` = ce qui identifie la ligne) |
+| `[objet]="r"` | donne une **valeur** (variable, calcul) à un bloc ou à un attribut |
+| `retour="equipement/reservation-liste"` | donne un **texte** fixe |
+| `(click)="payer()"` | lance une action du `.ts` |
+| `<a routerLink="/commune/personne-fiche" [queryParams]="{ id: r.id_personne }">` | lien vers une page de l'application |
+
+Le reste est du HTML ordinaire avec les classes CSS du gabarit APJ : reprenez celles des pages existantes (`box`, `alert alert-info`, `btn btn-primary`, `table table-striped table-bordered`...).
+
+**Les blocs du gabarit** (déjà construits, à préférer au HTML quand ils existent) :
 
 | Bloc | Ce qu'il affiche |
 |---|---|
-| `titre('Texte', 'page/retour')` | titre de la page avec la flèche de retour |
-| `boite(...)` / `boiteCentree(...)` | la boîte blanche d'une fiche |
-| `cadre(...)` | un cadre autour d'un tableau ou d'un formulaire de filtre |
-| `details(fiche, { libelles, ordre, masques, liens, seulement })` | les champs de l'objet (`ordre` = champs en premier ; `seulement: true` = seulement ceux-là) |
-| `tableau({ colonnes, liens }, lignes, { vide, condense })` | un tableau simple (sans filtre ni pagination) |
-| `pied(boutons, objet)` / `boutons(liste, objet)` | pied d'une fiche (Supprimer à gauche) / boutons côte à côte |
-| `lien('page', { id }, 'texte')` | un lien vers une page de l'application |
-| `options(liste, valeurChoisie, 'Tous')` | les options d'un `el('select.form-control', { name }, options(...))` |
-| `await listeRecherche(description, { filtres, url: false })` | une liste complète (filtre, tri, export) dans une page écrite en TypeScript |
-| `await formulaire(pageSaisie, id?, defauts?)` | un formulaire complet dans une page écrite en TypeScript |
-| `await onglets([...], id)` | les onglets d'une fiche (4.9) |
+| `<h1 apj-titre retour="page/retour">Texte</h1>` | titre de la page avec la flèche de retour |
+| `<apj-boite>` / `<apj-boite centree>` | la boîte blanche d'une fiche |
+| `<apj-cadre>` | un cadre autour d'un tableau ou d'un formulaire de filtre |
+| `<apj-messages [messages]="..." />` | des messages écrits avec `info(...)`, `attention(...)`... |
+| `<apj-details [fiche] [libelles] [ordre] [masques] [liens] seulement />` | les champs de l'objet (`[ordre]` = champs en premier ; `seulement` = ceux-là uniquement) |
+| `<table [apj-tableau]="{ colonnes, liens }" [lignes]="..." vide="Aucune ligne" condense></table>` | un tableau simple (sans filtre ni pagination) |
+| `<apj-pied [boutons] [objet] />` / `<apj-boutons [boutons] [objet] />` | pied d'une fiche (Supprimer à gauche) / boutons côte à côte |
+| `<apj-liste [description] [filtres] [url]="false" />` | une liste complète (filtre, tri, export) dans la page |
+| `<apj-formulaire [description] [id] />` | un formulaire complet (description comme `pageSaisie`), enregistrement compris |
+| `<apj-onglets [onglets] [id] />` | les onglets d'une fiche (4.9) |
 
-**Agir** (bouton qui enregistre quelque chose) :
+**Agir** (bouton qui enregistre quelque chose) : une méthode de la classe.
 
 ```ts
-const payer = async () => {
-  if (!confirm('Encaisser ' + ariary(r.montant) + ' ?')) return;   // confirmation
-  try {
-    await apj.crud('valider', 'equipement.Reservation', { id: r.id });   // le framework : validerObject
-    recharger();                                                          // réafficher la page à jour
-  } catch (e) {
-    alerte(e);                                                            // message de votre exception C#
-  }
-};
+protected async payer(id: string): Promise<void> {
+  if (!confirm('Encaisser cette réservation ?')) return;      // confirmation
+  await apj.crud('valider', 'equipement.Reservation', { id }); // le framework : validerObject
+  recharger();                                                 // la page relit ses données
+}
 ```
 
+```html
+<button type="button" class="btn btn-primary" (click)="payer(r.id)">Payer</button>
+```
+
+- Pas de `try / catch` : si votre classe C# refuse (`throw new Exception("...")`), son message s'affiche dans une alerte et la page reste en place.
 - `apj.crud(acte, classe, valeurs)` : `'insert'`, `'update'`, `'delete'`, `'valider'`, `'annuler'` ; `classe` = la classe de la table.
 - `apj.executer('module.Classe', 'methode', { ... })` : une méthode `[ApiMethode]` qui enregistre (tout ou rien).
-- `naviguer('module/page', { id })` : ouvrir une autre page ; `recharger()` : réafficher la page actuelle.
+- `naviguer('module/page', { id })` : ouvrir une autre page ; `recharger()` : relire les données de la page actuelle.
+- Pour valider ou annuler l'objet affiché, un bouton tout prêt suffit souvent : `validation(...)`, `annulation(...)`, `suppression(...)`, `methode(...)` (4.10 et 4.11).
+
+**Un champ de saisie** se relie à une variable avec `[(ngModel)]` (dans un `<form>`, donnez-lui aussi un `name`) :
+
+```ts
+protected readonly filtre = signal({ du: '01/01/2026', nom: '' });
+```
+
+```html
+<form (ngSubmit)="chercher()">
+  <input type="date" class="form-control" name="du" [(ngModel)]="filtre().du" />   <!-- date au format JJ/MM/AAAA -->
+  <input type="text" class="form-control" name="nom" [(ngModel)]="filtre().nom" />
+  <button type="submit" class="btn btn-primary">Chercher</button>
+</form>
+```
 
 ---
 
@@ -1214,20 +1280,35 @@ const Reservations = ongletListe({
   colonnes: { id: 'N°', nom_personne: 'Personne', date_debut: 'Du', date_fin: 'Au', etat_lib: 'État' },
   liens: { id: 'equipement/reservation-fiche' },
   vide: 'Aucune réservation',                           // texte quand la liste est vide
-  aide: "Réservations payées et non payées.",           // texte sous la liste (facultatif)
+  aide: 'Réservations payées et non payées.',           // texte sous la liste (facultatif)
   outils: true,                                         // false = sans filtre / export / mots-clés
 });
+```
 
-// onglet écrit en TypeScript : reçoit l'identifiant de la fiche, renvoie un div.box-body
-async function Occupation(id: string) {
-  const o = await apj.appeler<{ reservations: number; jours: number }>('equipement.Equipement', 'occupation', { id });
-  return el('div.box-body', el('p', o.reservations + ' réservation(s) payée(s), ' + o.jours + ' jour(s)'));
+```ts
+// onglet écrit en Angular (equipement-occupation.ts) : il reçoit l'identifiant de la fiche dans « id »
+@Component({ imports: [BLOCS], templateUrl: './equipement-occupation.html', host: { class: 'box-body' } })
+export class EquipementOccupation {
+  readonly id = input.required<string>();
+  protected readonly occupation = charger(() =>
+    apj.appeler<{ reservations: number; jours: number }>('equipement.Equipement', 'occupation', { id: this.id() }),
+  );
 }
+```
 
-const ONGLETS = [onglet('reservations', 'Réservations', Reservations), onglet('occupation', 'Occupation', Occupation)];
+```html
+<!-- equipement-occupation.html -->
+@if (occupation(); as o) {
+  <p>{{ o.reservations }} réservation(s) payée(s), {{ o.jours }} jour(s)</p>
+}
+```
 
-// dans une fiche écrite en TypeScript, sous la boîte :
-//   await onglets(ONGLETS, equipement.id)
+```ts
+// dans une pageFiche :
+onglets: [onglet('reservations', 'Réservations', Reservations), onglet('occupation', 'Occupation', EquipementOccupation)],
+
+// dans une page Angular : la même liste dans une propriété du .ts, et dans le .html
+//   <apj-onglets [onglets]="onglets" [id]="equipement.id" />
 ```
 
 Une liste d'onglet se filtre et se trie sans changer l'adresse ; le premier onglet s'affiche par défaut.
@@ -1241,7 +1322,7 @@ Une liste d'onglet se filtre et se trie sans changer l'adresse ; le premier ongl
 ```ts
 // Equipements de la commune : liste, saisie et fiche decrites (le moteur fait l'affichage).
 
-import { ariary, aujourdhui, bouton, choix, intervalle, liste, pageFiche, pageListe, pageSaisie } from '../../apj';
+import { ariary, aujourdhui, bouton, choix, info, intervalle, liste, pageFiche, pageListe, pageSaisie } from '../../apj';
 
 /** Choix du type d'equipement (valeurs de la contrainte CK_EQP_TYPE). */
 const TYPES: [string, string][] = [
@@ -1315,7 +1396,7 @@ export const EquipementFiche = pageFiche({
     const o = await apj.appeler<{ reservations: number; jours: number; recette: number }>('equipement.Equipement', 'occupation', {
       id: equipement.id,
     });
-    return { texte: `${o.reservations} réservation(s) payée(s), ${o.jours} jour(s), recette`, valeur: ariary(o.recette) };
+    return info(`${o.reservations} réservation(s) payée(s), ${o.jours} jour(s), recette : **${ariary(o.recette)}**`);
   },
   modifier: 'equipement/equipement-saisie',
   supprimer: { classe: 'equipement.Equipement', question: 'Supprimer cet équipement ?' },
@@ -1344,30 +1425,9 @@ export const EquipementFiche = pageFiche({
 #### `CommuneWeb/src/app/pages/equipement/reservation.ts`
 
 ```ts
-// Reservations d'un equipement : liste et saisie decrites, fiche ecrite en TypeScript (boutons Payer / Annuler).
+// Reservations d'un equipement : liste et saisie decrites. Fiche : reservation-fiche.ts.
 
-import {
-  Bouton,
-  Enfant,
-  ParamsPage,
-  alerte,
-  apj,
-  ariary,
-  aujourdhui,
-  boite,
-  bouton,
-  choix,
-  details,
-  el,
-  intervalle,
-  liste,
-  pageListe,
-  pageSaisie,
-  pied,
-  recharger,
-  suppression,
-  titre,
-} from '../../apj';
+import { aujourdhui, bouton, choix, intervalle, liste, pageListe, pageSaisie } from '../../apj';
 
 /** equipement/reservation-liste : toutes les reservations, total des montants (vue RESERVATION_EQUIPEMENT_LIB). */
 export const ReservationListe = pageListe({
@@ -1411,57 +1471,65 @@ export const ReservationSaisie = pageSaisie({
   caches: ['montant', 'etat', 'iduser'],
   retour: 'equipement/reservation-fiche',
 });
+```
 
-const LIBELLES = {
-  nom_equipement: 'Équipement',
-  nom_personne: 'Personne',
-  date_debut: 'Du',
-  date_fin: 'Au',
-  nb_jours: 'Nombre de jours',
-  montant: 'Montant (Ar)',
-  motif: 'Motif',
-  etat_lib: 'État',
-};
+#### `CommuneWeb/src/app/pages/equipement/reservation-fiche.ts`
 
-/** equipement/reservation-fiche : fiche ecrite en TypeScript (bandeau selon l'etat, boutons Payer / Annuler / Supprimer). */
-export async function ReservationFiche(p: ParamsPage): Promise<Enfant> {
-  const fiche = await apj.objet('equipement.ReservationLib', p['id']);
-  const r = fiche.objet;
-  const nonPayee = r.etat === 1;
+```ts
+// equipement/reservation-fiche : message selon l'etat, boutons Payer / Annuler / Supprimer.
 
-  // Payer = validerObject du framework (etat 11) ; Annuler = annulerObject (etat 0) : regles dans la classe Reservation
-  const action = async (acte: 'valider' | 'annuler', question: string) => {
-    if (!confirm(question)) return;
-    try {
-      await apj.crud(acte, 'equipement.Reservation', { id: r.id });
-      recharger();
-    } catch (e) {
-      alerte(e);
-    }
+import { Component, input } from '@angular/core';
+import { BLOCS, Bouton, annulation, apj, bouton, charger, suppression, validation } from '../../apj';
+
+@Component({ imports: [BLOCS], templateUrl: './reservation-fiche.html', host: { class: 'content-wrapper' } })
+export class ReservationFiche {
+  readonly id = input<string>();
+  protected readonly fiche = charger(() => apj.objet('equipement.ReservationLib', this.id()));
+
+  /** champs affiches, dans l'ordre */
+  protected readonly libelles = {
+    nom_equipement: 'Équipement',
+    nom_personne: 'Personne',
+    date_debut: 'Du',
+    date_fin: 'Au',
+    nb_jours: 'Nombre de jours',
+    montant: 'Montant (Ar)',
+    motif: 'Motif',
+    etat_lib: 'État',
   };
+  protected readonly ordre = Object.keys(this.libelles);
 
-  const boutons: Bouton[] = [
-    { ...bouton('Équipement', 'equipement/equipement-fiche', { id: r.id_equipement }), style: 'secondary' },
-    { ...bouton('Personne', 'commune/personne-fiche', { id: r.id_personne }), style: 'secondary' },
+  // Payer = validerObject du framework (etat 11) ; Annuler = annulerObject (etat 0) : regles dans la classe Reservation.
+  // Derniere valeur : condition d'affichage du bouton (reservation non payee).
+  protected readonly boutons: Bouton[] = [
+    { ...bouton('Équipement', 'equipement/equipement-fiche', (r) => ({ id: r.id_equipement })), style: 'secondary' },
+    { ...bouton('Personne', 'commune/personne-fiche', (r) => ({ id: r.id_personne })), style: 'secondary' },
+    annulation('Annuler', 'equipement.Reservation', 'Annuler cette réservation ?', (r) => r.etat === 1),
+    validation('Payer (encaisser)', 'equipement.Reservation', 'Encaisser cette réservation ?', (r) => r.etat === 1),
+    { ...suppression('equipement.Reservation', 'Supprimer cette réservation ?', 'equipement/reservation-liste'), si: (r) => r.etat === 1 },
   ];
-  if (nonPayee) {
-    boutons.push(
-      { libelle: 'Annuler', style: 'secondary', action: () => action('annuler', 'Annuler cette réservation ?') },
-      { libelle: 'Payer (encaisser)', action: () => action('valider', 'Encaisser ' + ariary(r.montant) + ' ?') },
-      suppression('equipement.Reservation', 'Supprimer cette réservation ?', 'equipement/reservation-liste'),
-    );
-  }
+}
+```
 
-  return [
-    titre('Réservation ' + r.id, 'equipement/reservation-liste'),
-    boite(
-      nonPayee
-        ? el('div.alert.alert-warning', 'Réservation non payée : ', el('b', ariary(r.montant)), ' à encaisser.')
-        : el('div.alert.alert-info', 'Réservation ', el('b', r.etat_lib), '.'),
-      details(fiche, { libelles: LIBELLES, ordre: Object.keys(LIBELLES), seulement: true }),
-      pied(boutons, r),
-    ),
-  ];
+#### `CommuneWeb/src/app/pages/equipement/reservation-fiche.html`
+
+```html
+@if (fiche(); as f) {
+  @let r = f.objet;
+  <h1 apj-titre retour="equipement/reservation-liste">Réservation {{ r.id }}</h1>
+  <apj-boite>
+    @if (r.etat === 1) {
+      <div class="alert alert-warning">
+        Réservation non payée : <b>{{ r.montant | ariary }}</b> à encaisser.
+      </div>
+    } @else {
+      <div class="alert alert-info">
+        Réservation : <b>{{ r.etat_lib }}</b>
+      </div>
+    }
+    <apj-details [fiche]="f" [libelles]="libelles" [ordre]="ordre" seulement />
+    <apj-pied [boutons]="boutons" [objet]="r" />
+  </apj-boite>
 }
 ```
 
@@ -1469,7 +1537,7 @@ export async function ReservationFiche(p: ParamsPage): Promise<Enfant> {
 
 - `ReservationListe` : filtre par intervalle de dates, par équipement, par personne, et par état avec `choix` ; `somme: ['montant']` affiche le total des montants filtrés.
 - `ReservationSaisie` : `montant`, `etat` et `iduser` sont dans `caches` : le montant est calculé par la classe C# (`controlerReservation`), pas saisi.
-- `ReservationFiche` est une **fonction** : le bandeau et les boutons changent selon l'état (`nonPayee`) ; Payer et Annuler passent par `apj.crud('valider' | 'annuler', ...)`, et les refus (« Une réservation payée ne peut pas être annulée ») viennent de la classe C#.
+- `ReservationFiche` est un **composant Angular** : le message et les boutons changent selon l'état (`r.etat === 1`) ; Payer et Annuler sont les boutons tout prêts `validation(...)` et `annulation(...)`, et les refus (« Une réservation payée ne peut pas être annulée ») viennent de la classe C#.
 
 ---
 
@@ -1492,7 +1560,7 @@ public class DemandeLigne : LigneDocument {   // LigneDocument : ClassFille
 }
 ```
 
-**Le TypeScript** : `champs` décrit l'en-tête comme dans `pageSaisie`, `lignes` décrit les colonnes du tableau.
+**L'affichage** : `champs` décrit l'en-tête comme dans `pageSaisie`, `lignes` décrit les colonnes du tableau.
 
 ```ts
 export const DemandeSaisie = pageSaisieLignes({
@@ -1548,7 +1616,7 @@ depart: async (p) => {
 },
 ```
 
-**La fiche** d'un tel document utilise trois facilités de `pageFiche` : `champs` (seulement ces champs, dans l'ordre), `bandeau` (message calculé) et `onglets` ; et les boutons d'état :
+**La fiche** d'un tel document utilise trois facilités de `pageFiche` : `champs` (seulement ces champs, dans l'ordre), `message` (calculé d'après l'état) et `onglets` ; et les boutons d'état :
 
 ```ts
 modifiable: (d) => d.etat === 1,        // Modifier et Supprimer seulement tant que ce n'est pas validé
@@ -1565,11 +1633,12 @@ boutons: [
 
 ### Les pages : `CommuneWeb/src/app/routes.ts`
 
-Ajoutez les imports en haut, puis les lignes `page(chemin, titre de l'onglet du navigateur, contenu)` à la fin de la liste :
+Ajoutez les imports en haut, puis les lignes `page(chemin, titre de l'onglet du navigateur, contenu)` à la fin de la liste `PAGES`. `contenu` = une page décrite ou un composant Angular :
 
 ```ts
 import { EquipementFiche, EquipementListe, EquipementSaisie } from './pages/equipement/equipement';
-import { ReservationFiche, ReservationListe, ReservationSaisie } from './pages/equipement/reservation';
+import { ReservationListe, ReservationSaisie } from './pages/equipement/reservation';
+import { ReservationFiche } from './pages/equipement/reservation-fiche';
 
   // equipements de la commune
   page('equipement/equipement-liste', 'Équipements', EquipementListe),
@@ -1598,11 +1667,11 @@ L'adresse d'une page est `/app/<chemin>` : `http://localhost:5080/app/equipement
 run.bat
 
 # ou séparément
-cd CommuneWeb && npm run build          # vérifie les types (tsc) puis compile l'affichage
+cd CommuneWeb && npm run build          # Angular (ng build) : vérifie les .ts et les .html, puis compile l'affichage
 dotnet build CommuneApp/CommuneApp.csproj
 ```
 
-Si `npm run build` affiche une erreur `TS...`, elle indique le fichier et la ligne (nom de champ mal écrit, import oublié...).
+Si `npm run build` affiche une erreur `TS...` ou `NG...`, elle indique le fichier (`.ts` ou `.html`) et la ligne : nom mal écrit, import oublié, balise non fermée...
 
 À tester dans l'application :
 
@@ -1625,6 +1694,8 @@ Si `npm run build` affiche une erreur `TS...`, elle indique le fichier et la lig
 | `Methode non disponible` | méthode sans `[ApiMethode]`, pas `public static`, ou mauvaise signature | `public static object nom(Parametres p, string u, Connection c)` |
 | erreur `CS0114` / `CS0108` à la compilation | méthode du framework redéfinie sans `override` | `public override void controler(Connection c)` |
 | `etat` / `iduser` déclarés deux fois | ils viennent de `ClassEtat` | les supprimer de votre classe |
+| `NG8001: 'apj-...' is not a known element` | `imports: [BLOCS]` oublié dans `@Component`, ou bloc mal écrit | ajouter `BLOCS` ; vérifier le nom du bloc (4.8) |
+| une valeur ne s'affiche pas, ou le code d'une fonction s'affiche | parenthèses oubliées sur une valeur qui change | `{{ total() }}`, `@if (fiche(); as f)` |
 | la page n'apparaît pas dans le menu | ligne `page(...)` absente de `routes.ts`, migration de menu non lancée, ou application pas relancée | vérifier les trois |
 | `ORA-00933` dans une liste déroulante | `order by` mis dans les critères de `liste(...)` | ne pas trier : la liste est triée par libellé |
 | une latitude, une capacité vide devient 0 | `int` / `double` valent 0 quand la colonne est vide | normal avec le framework |
@@ -1636,7 +1707,7 @@ Si `npm run build` affiche une erreur `TS...`, elle indique le fichier et la lig
 1. **Migration** `Migrations/migrationJJMMAAAANNN.sql` : table(s), séquence, fonction `GETSEQ_`, vue `_LIB`, menu → exécuter deux fois.
 2. **Classes** `CommuneApp/Metier/<module>/` : `X : ClassMAPTable` (ou `ClassEtat`), `XLib : X` ; contrôles dans `controler`, `updateObject`, `controlerDelete`.
 3. **Calculs spéciaux** : méthode `[ApiMethode]` dans la classe (rien dans `Web/Api`).
-4. **Pages** `CommuneWeb/src/app/pages/<module>/*.ts` : `pageListe`, `pageSaisie`, `pageFiche`, ou une fonction qui construit l'affichage avec `el(...)`.
+4. **Pages** `CommuneWeb/src/app/pages/<module>/` : `pageListe`, `pageSaisie`, `pageFiche`, ou un composant Angular (`.ts` + `.html`).
 5. **Routes** : lignes `page(...)` dans `CommuneWeb/src/app/routes.ts`.
 6. **Compiler et tester** : `run.bat`.
 

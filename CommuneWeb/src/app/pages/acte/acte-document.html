@@ -1,0 +1,115 @@
+@if (document(); as d) {
+  @let acte = d.acte;
+  <p>
+    <a href="#" class="btn btn-primary" (click)="$event.preventDefault(); imprimer()">Imprimer l'acte</a>
+    @if (d.filigrane) {
+      <span class="text-danger">
+        Acte {{ acte.etat === 0 ? 'annulé' : 'non payé' }} : imprimé avec un filigrane, il ne peut pas être délivré.</span
+      >
+    }
+  </p>
+
+  <div class="acte-document">
+    @if (d.filigrane) {
+      <div class="filigrane">{{ d.filigrane }}</div>
+    }
+    <apj-entete-commune [commune]="d.commune" [lignes]="['Service de l\'état civil', d.commune.adresse]" />
+    <div class="titre">
+      @if (d.type.titre_malagasy) {
+        <div class="mg">{{ d.type.titre_malagasy }}</div>
+      }
+      <div class="fr">{{ d.type.titre_document || d.type.nom.toUpperCase() }}</div>
+    </div>
+
+    <table>
+      <tr>
+        <!-- marge : numero et mentions -->
+        <td class="marge">
+          <div class="num">N° {{ acte.numero_acte }}</div>
+          <div>Année {{ acte.annee_registre }}</div>
+          <br />
+          <div>
+            <b>{{ d.type.nom.toUpperCase() }}</b>
+          </div>
+          <div>{{ acte.nom_titulaire }}</div>
+          @if (d.mentions.length) {
+            <div class="mentions">
+              <u>Mentions marginales</u>
+              @for (m of d.mentions; track $index) {
+                <div>{{ m.date_mention }} : {{ m.texte }}</div>
+              }
+            </div>
+          }
+        </td>
+        <!-- texte de l'acte, sinon tableau des informations -->
+        <td class="texte">
+          @if (d.corps) {
+            @for (paragraphe of d.corps; track $index) {
+              <p>{{ paragraphe }}</p>
+            }
+          } @else {
+            <table class="infos">
+              <tbody>
+                <tr>
+                  <td style="width: 38%">Titulaire</td>
+                  <td>
+                    <b>{{ acte.nom_titulaire }}</b>
+                  </td>
+                </tr>
+                <tr>
+                  <td>Demandeur</td>
+                  <td>{{ acte.nom_demandeur }}</td>
+                </tr>
+                @for (ligne of d.lignes; track $index) {
+                  <tr>
+                    <td>{{ ligne[0] }}</td>
+                    <td>{{ ligne[1] }}</td>
+                  </tr>
+                }
+                @for (p of d.participants; track $index) {
+                  <tr>
+                    <td>{{ p.nom_role }}</td>
+                    <td>{{ nom(p) }}</td>
+                  </tr>
+                }
+                @if (acte.observation) {
+                  <tr>
+                    <td>Observation</td>
+                    <td>{{ acte.observation }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          }
+        </td>
+      </tr>
+    </table>
+
+    <!-- pied : delivrance et signature -->
+    <table class="pied">
+      <tr>
+        <td>
+          @if (d.type.est_registre === 1) {
+            {{ d.extrait ? 'Pour extrait conforme' : 'Pour copie certifiée conforme' }},<br />
+            délivrée à {{ d.commune.nom }}, le {{ d.delivrance }}.
+          } @else {
+            Fait à {{ d.commune.nom }}, le {{ d.dateActe }}.
+          }
+        </td>
+        <td class="signature">
+          L'Officier de l'état civil
+          <div class="place"></div>
+          @if (d.commune.officier_etat_civil; as officier) {
+            <b>{{ officier }}</b>
+          } @else {
+            (signature et cachet)
+          }
+        </td>
+      </tr>
+    </table>
+    <div class="droit">
+      Droit {{ acte.etat === 11 ? 'perçu' : 'à percevoir' }} : <b>{{ acte.montant | nombre }} Ariary</b> ({{ d.montantLettres }} ariary) —
+      Réf. {{ acte.id }} — Registre {{ d.commune.nom }} {{ acte.annee_registre }}, n° {{ acte.numero_acte }}
+    </div>
+  </div>
+}

@@ -1,0 +1,16 @@
+@let m = mouvement();
+<apj-impression
+  [titre]="entree() ? 'REÇU' : 'PIÈCE DE CAISSE'"
+  [numero]="m.id"
+  [id_commune]="m.id_commune"
+  [signatures]="signatures()"
+  [filigrane]="m.etat === 0 ? 'ANNULÉ' : null"
+>
+  <p>
+    {{ entree() ? 'Reçu' : 'Payé' }} la somme de <b>{{ lettres() }}</b> ({{ m.montant | ariary }}), le {{ m.date_mouvement }},
+    {{ m.mode_lib.toLowerCase() }}, {{ m.nom_caisse }}.
+  </p>
+  <p>
+    Objet : <b>{{ m.libelle }}</b>.
+  </p>
+</apj-impression>

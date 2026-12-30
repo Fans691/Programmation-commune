@@ -1,0 +1,43 @@
+@let r = repartition();
+<thead>
+  <tr>
+    @for (titre of r.colonnes; track titre) {
+      <th>{{ titre }}</th>
+    }
+    @if (r.nb) {
+      <th class="text-right">{{ r.nb }}</th>
+    }
+    <th class="text-right">{{ r.titreMontant ?? 'Entrées' }}</th>
+    @if (avecPart()) {
+      <th class="text-right">Part</th>
+    }
+    <th [style.width]="r.largeur"></th>
+  </tr>
+</thead>
+<tbody>
+  @for (g of lignes(); track $index) {
+    <tr>
+      @for (libelle of g.libelles; track $index) {
+        <td>{{ libelle }}</td>
+      }
+      @if (r.nb) {
+        <td class="text-right">{{ g.nb | nombre }}</td>
+      }
+      <td class="text-right">{{ g.montant | ariary }}</td>
+      @if (avecPart()) {
+        <td class="text-right">{{ g.part }}</td>
+      }
+      <td>
+        <div class="progress progress-xs" style="margin: 4px 0 0 0">
+          <div [class]="'progress-bar ' + r.barre" [style.width.%]="g.barre"></div>
+        </div>
+      </td>
+    </tr>
+  } @empty {
+    @if (r.vide) {
+      <tr>
+        <td [attr.colspan]="nbColonnes()">{{ r.vide }}</td>
+      </tr>
+    }
+  }
+</tbody>

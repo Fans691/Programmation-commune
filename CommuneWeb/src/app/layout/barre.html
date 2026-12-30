@@ -1,0 +1,62 @@
+<!-- icones des menus de niveau 1 -->
+<div class="sidebar-icons-panel">
+  @if (menu().length) {
+    <div class="sidebar-logo-top mb-5">
+      <a class="logo-mini" routerLink="/accueil" style="color: #103a8e; font-weight: 600">
+        <img style="width: 90%; height: auto" [src]="logo()" />
+      </a>
+    </div>
+    @for (m of menu(); track m.id) {
+      @if ($index > 0 && $index % 5 === 0) {
+        <div class="sidebar-icon-separator"></div>
+      }
+      <div
+        #icone
+        class="sidebar-icon-item"
+        [class.active]="m.id === iconeActive()"
+        (click)="ouvrirIcone(m)"
+        (mouseenter)="survoler(icone, m.libelle)"
+        (mouseleave)="infobulle.set(null)"
+      >
+        <span class="material-symbols-rounded">{{ m.icone || 'circle' }}</span>
+        <span class="icon-label">{{ tronquer(m.libelle) }}</span>
+      </div>
+    }
+    <div class="sidebar-logo-bottom"><img src="/assets/img/logo_A.png" alt="logo" /></div>
+  }
+</div>
+
+<!-- sous-menus du menu ouvert -->
+<div id="sidebarSubmenuPanel" class="sidebar-submenu-panel" [class.hidden]="cache()">
+  @if (courant(); as m) {
+    <div class="submenu-header">
+      <h2>{{ m.libelle }}</h2>
+      @if (m.description) {
+        <p>{{ m.description }}</p>
+      }
+    </div>
+    <div class="submenu-section-label">{{ m.libelle.toUpperCase() }}</div>
+    <ng-container *ngTemplateOutlet="entrees; context: { $implicit: m.fils }" />
+  }
+</div>
+
+<!-- entrees d'un menu : une page, ou un accordeon de sous-entrees -->
+<ng-template #entrees let-liste>
+  @for (e of liste; track e.id) {
+    @let ouvert = ouverts().includes(e.id);
+    <div>
+      <a class="submenu-item" [class.active]="e.id === actif()" [class.open]="ouvert" [href]="adresse(e)" (click)="cliquer($event, e)">
+        <span class="material-symbols-rounded">{{ e.icone || 'chevron_right' }}</span>
+        <span>{{ e.libelle }}</span>
+        @if (e.fils.length) {
+          <span class="material-symbols-rounded submenu-arrow">chevron_right</span>
+        }
+      </a>
+      @if (e.fils.length) {
+        <div class="submenu-children" [class.open]="ouvert">
+          <ng-container *ngTemplateOutlet="entrees; context: { $implicit: e.fils }" />
+        </div>
+      }
+    </div>
+  }
+</ng-template>

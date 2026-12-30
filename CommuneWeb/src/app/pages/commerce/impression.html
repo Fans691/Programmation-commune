@@ -1,0 +1,29 @@
+<p>
+  <a href="#" class="btn btn-primary" (click)="$event.preventDefault(); imprimer()">Imprimer</a>
+  @if (filigrane()) {
+    <span class="text-danger"> Document non définitif, imprimé avec la mention « {{ filigrane() }} ».</span>
+  }
+</p>
+<div class="acte-document">
+  @if (filigrane()) {
+    <div class="filigrane">{{ filigrane() }}</div>
+  }
+  @if (commune(); as c) {
+    <apj-entete-commune [commune]="c" [lignes]="[c.adresse, c.telephone && 'Tél. ' + c.telephone]" />
+  }
+  <div class="titre">
+    <div class="fr">{{ titre() }}</div>
+    <div>N° {{ numero() }}</div>
+  </div>
+  <ng-content />
+  <table class="pied">
+    <tr>
+      @for (signature of signatures(); track signature) {
+        <td class="signature">
+          {{ signature }}
+          <div class="place"></div>
+        </td>
+      }
+    </tr>
+  </table>
+</div>

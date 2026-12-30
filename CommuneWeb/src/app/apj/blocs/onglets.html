@@ -1,0 +1,16 @@
+<div class="col-md-12">
+  <div class="nav-tabs-custom">
+    <ul class="nav nav-tabs">
+      @for (o of onglets(); track o.code) {
+        <li [class.active]="o === actif()">
+          <a [routerLink]="[]" [queryParams]="{ tab: o.code }" queryParamsHandling="merge">{{ o.libelle }}</a>
+        </li>
+      }
+    </ul>
+    <div class="tab-content">
+      @for (a of affiches(); track a.cle) {
+        <ng-container *ngComponentOutlet="a.composant; inputs: a.entrees" />
+      }
+    </div>
+  </div>
+</div>

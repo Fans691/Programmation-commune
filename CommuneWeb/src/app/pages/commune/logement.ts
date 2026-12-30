@@ -1,26 +1,6 @@
-// Logements, carte et adresses des personnes (table ADRESSE).
+// Logements et adresses des personnes (table ADRESSE) ; la carte est dans logement-carte.ts.
 
-import * as L from 'leaflet';
-import {
-  Enfant,
-  Ligne,
-  ParamsPage,
-  Tableau,
-  apj,
-  apresAffichage,
-  aujourdhui,
-  bouton,
-  el,
-  enQuittant,
-  intervalle,
-  lien,
-  liste,
-  naviguer,
-  options,
-  pageFiche,
-  pageListe,
-  pageSaisie,
-} from '../../apj';
+import { ColonnesTableau, aujourdhui, bouton, intervalle, liste, pageFiche, pageListe, pageSaisie } from '../../apj';
 
 // ===================== logements =====================
 
@@ -50,7 +30,7 @@ export const LogementSaisie = pageSaisie({
 });
 
 /** Habitants d'un logement (vue ADRESSE_LIB) : habitants actuels et historique de la fiche logement. */
-const HABITANTS: Tableau = {
+const HABITANTS: ColonnesTableau = {
   colonnes: {
     nom_personne: 'Personne',
     date_debut: 'Date de début',
@@ -118,87 +98,6 @@ export const LogementFiche = pageFiche({
     },
   ],
 });
-
-// ===================== carte =====================
-
-/**
- * commune/logement-carte : carte des logements (Leaflet + OpenStreetMap) ; ?id_commune= filtre, ?id= centre sur un
- * logement et ouvre sa bulle. Les logements sans coordonnees (0, 0) ne sont pas places.
- */
-export async function LogementCarte(p: ParamsPage): Promise<Enfant> {
-  const communes = await apj.liste('commune.Commune', 'nom');
-  const logements = await apj.tout('logement.LogementLib', {
-    eq_id_commune: p['id_commune'] || undefined,
-    ordre: 'nom_commune, nom_fokontany',
-  });
-  const places = logements.filter((l) => Number(l.latitude) !== 0 || Number(l.longitude) !== 0);
-  const zone = el('div#carte', { style: 'width:100%;height:600px;border:1px solid #ccc' });
-
-  // bouton Afficher : la commune choisie passe dans l'adresse de la page
-  const afficher = (ev: Event) => {
-    ev.preventDefault();
-    const commune = String(new FormData(ev.target as HTMLFormElement).get('id_commune') ?? '');
-    naviguer('commune/logement-carte', { id_commune: commune || null });
-  };
-
-  // la carte se cree une fois la page a l'ecran (Leaflet a besoin de sa taille)
-  apresAffichage(() => {
-    const carte = creerCarte(zone, places, p['id']);
-    enQuittant(() => carte.remove());
-  });
-
-  return [
-    el('section.content-header', el('h1', 'Carte des logements')),
-    el(
-      'section.content',
-      el(
-        'form.form-inline',
-        { style: 'margin-bottom:10px', onsubmit: afficher },
-        el('select.form-control', { name: 'id_commune' }, options(communes, p['id_commune'], 'Toutes les communes')),
-        el('button.btn.btn-primary', { type: 'submit' }, 'Afficher'),
-        el('span', { style: 'margin-left:12px' }, places.length + ' logement(s) placé(s) sur ' + logements.length),
-      ),
-      zone,
-    ),
-  ];
-}
-
-/** Carte OpenStreetMap avec un marqueur par logement ; centree sur le logement focus, sinon sur tous les logements. */
-function creerCarte(zone: HTMLElement, logements: Ligne[], focus: string | undefined): L.Map {
-  // icones copiees dans /app/leaflet/ a la compilation ; sans imagePath, Leaflet les cherche a cote de sa feuille de style
-  L.Icon.Default.mergeOptions({ imagePath: 'leaflet/' });
-  const carte = L.map(zone).setView([-18.91, 47.52], 11);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap' }).addTo(carte);
-  const points: L.LatLng[] = [];
-  let cible: L.Marker | null = null;
-  for (const l of logements) {
-    const m = L.marker([Number(l.latitude), Number(l.longitude)]).addTo(carte);
-    m.bindPopup(bulle(l));
-    points.push(m.getLatLng());
-    if (l.id === focus) cible = m;
-  }
-  if (cible) {
-    carte.setView(cible.getLatLng(), 17);
-    cible.openPopup();
-  } else if (points.length > 0) {
-    carte.fitBounds(L.latLngBounds(points), { padding: [30, 30], maxZoom: 16 });
-  }
-  return carte;
-}
-
-/** Bulle d'un logement : adresse, fokontany - commune, habitants, lien vers la fiche. */
-function bulle(l: Ligne): HTMLElement {
-  return el(
-    'div',
-    el('b', l.adresse ?? ''),
-    el('br'),
-    `${l.nom_fokontany ?? ''} - ${l.nom_commune ?? ''}`,
-    el('br'),
-    `${l.nb_personne ?? 0} habitant(s)`,
-    el('br'),
-    lien('commune/logement-fiche', { id: l.id }, 'Fiche du logement'),
-  );
-}
 
 // ===================== adresses (historique des logements) =====================
 

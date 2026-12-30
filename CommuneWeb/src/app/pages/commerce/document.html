@@ -1,0 +1,70 @@
+@let d = document();
+<apj-impression [titre]="d.titre" [numero]="d.numero" [id_commune]="d.id_commune" [signatures]="d.signatures" [filigrane]="d.filigrane">
+  <table>
+    <tr>
+      <td style="width: 50%">
+        @for (info of infos(); track info[0]) {
+          <div>
+            {{ info[0] }} : <b>{{ info[1] }}</b>
+          </div>
+        }
+      </td>
+      <td>
+        @if (d.tiers) {
+          <u>{{ d.tiers.titre }}</u>
+          @for (ligne of tiers(); track $index) {
+            <div [style.font-weight]="$first ? 'bold' : null">{{ ligne }}</div>
+          }
+        }
+      </td>
+    </tr>
+  </table>
+
+  <table class="articles">
+    <thead>
+      <tr>
+        <th>Désignation</th>
+        <th class="droite">Quantité</th>
+        @if (avecPrix()) {
+          <th class="droite">Prix unitaire</th>
+          <th class="droite">Remise</th>
+          <th class="droite">TVA</th>
+          <th class="droite">Montant TTC</th>
+        }
+      </tr>
+    </thead>
+    <tbody>
+      @for (l of d.lignes; track $index) {
+        <tr>
+          <td>{{ l.designation }}</td>
+          <td class="droite">{{ quantite(l) }}</td>
+          @if (avecPrix()) {
+            <td class="droite">{{ l.prix_unitaire | ariary }}</td>
+            <td class="droite">{{ l.remise > 0 ? (l.remise | nombre) + ' %' : '' }}</td>
+            <td class="droite">{{ l.tva > 0 ? (l.tva | nombre) + ' %' : '' }}</td>
+            <td class="droite">{{ l.montant_ttc | ariary }}</td>
+          }
+        </tr>
+      }
+    </tbody>
+    @if (avecPrix()) {
+      <tfoot>
+        @for (t of totaux(); track t[0]) {
+          <tr>
+            <th class="droite" colspan="5">{{ t[0] }}</th>
+            <th class="droite">{{ t[1] }}</th>
+          </tr>
+        }
+      </tfoot>
+    }
+  </table>
+
+  @if (lettres()) {
+    <p>
+      {{ d.arrete }} <b>{{ lettres() }}</b> ({{ total() | ariary }}).
+    </p>
+  }
+  @if (d.remarque) {
+    <p>Remarque : {{ d.remarque }}</p>
+  }
+</apj-impression>

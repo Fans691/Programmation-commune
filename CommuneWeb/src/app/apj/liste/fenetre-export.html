@@ -1,0 +1,63 @@
+<apj-fenetre classe="modal-dialog-centered" (fermer)="fermer.emit()">
+  <form (ngSubmit)="exporter()">
+    <div id="pagerecherche" class="box cardsearch">
+      <div class="box-body">
+        <h3 class="h520pxSemibold m-0">Exportation des données</h3>
+        <h4 class="Body14pxRegular">Sélectionnez le type de fichier dans lequel vous souhaitez exporter vos données.</h4>
+        <div class="row">
+          <div class="col-md-12 d-flex gap-2 toggle-button-export-container" style="margin-bottom: 25px">
+            @for (f of formats; track f.ext) {
+              <label class="toggle-button-export export-card col-md-4">
+                <input type="radio" name="ext" [value]="f.ext" [(ngModel)]="ext" />
+                <div class="checkbox">
+                  <span class="checkmark"><i class="material-symbols-rounded">check</i></span>
+                </div>
+                <div class="d-flex">
+                  <img [src]="'/assets/img/' + f.ext + ' file.png'" [alt]="f.ext.toUpperCase()" />
+                  <h5 class="Body14pxSemiBold">{{ f.titre }}</h5>
+                  <p class="Body12pxRegular">{{ f.texte }}</p>
+                </div>
+              </label>
+            }
+          </div>
+          <div class="row m-0">
+            <div class="col-md-8">
+              <label class="Body14pxRegular">Sélectionnez les données à exporter :</label>
+              <div class="d-flex gap-2">
+                @for (
+                  d of [
+                    { valeur: '0', libelle: 'Page actuelle' },
+                    { valeur: '1', libelle: 'Toutes les données' },
+                  ];
+                  track d.valeur
+                ) {
+                  <label class="toggle-button-export pages">
+                    <input type="radio" name="donnee" [value]="d.valeur" [(ngModel)]="donnee" />
+                    <div class="checkbox">
+                      <span class="checkmark"><i class="material-symbols-rounded">check</i></span>
+                    </div>
+                    <div class="d-flex" style="flex-direction: column">
+                      <h6 class="Body14pxSemiBold">{{ d.libelle }}</h6>
+                    </div>
+                  </label>
+                }
+              </div>
+            </div>
+            @if (ext() === 'pdf') {
+              <div class="col-md-4 orientation-section">
+                <label class="Body14pxRegular">Orientation</label>
+                <div class="d-flex gap-2">
+                  <label><input type="checkbox" name="landscape" [(ngModel)]="paysage" /> Paysage</label>
+                </div>
+              </div>
+            }
+          </div>
+        </div>
+      </div>
+      <div class="box-footer borderless">
+        <input type="submit" class="btn btn-primary pull-right" style="margin-left: 8px" value="Télécharger le fichier" />
+        <input type="button" class="btn btn-secondary pull-right" value="Annuler" (click)="fermer.emit()" />
+      </div>
+    </div>
+  </form>
+</apj-fenetre>

@@ -1,0 +1,28 @@
+<section class="content-header"><h1>Carte des logements</h1></section>
+<section class="content">
+  <form class="form-inline" style="margin-bottom: 10px" (ngSubmit)="afficher(commune.value)">
+    <select #commune class="form-control" name="id_commune">
+      <option value="">Toutes les communes</option>
+      @for (c of communes(); track c.valeur) {
+        <option [value]="c.valeur" [selected]="c.valeur === id_commune()">{{ c.libelle }}</option>
+      }
+    </select>
+    <button type="submit" class="btn btn-primary">Afficher</button>
+    @if (logements(); as logements) {
+      <span style="margin-left: 12px">{{ places().length }} logement(s) placé(s) sur {{ logements.length }}</span>
+    }
+  </form>
+  <div #zone id="carte" style="width: 100%; height: 600px; border: 1px solid #ccc"></div>
+</section>
+
+<!-- bulles des marqueurs : adresse, fokontany, habitants, lien vers la fiche -->
+<div hidden>
+  @for (l of places(); track l.id) {
+    <div #bulle>
+      <b>{{ l.adresse }}</b><br />
+      {{ l.nom_fokontany }} - {{ l.nom_commune }}<br />
+      {{ l.nb_personne ?? 0 }} habitant(s)<br />
+      <a routerLink="/commune/logement-fiche" [queryParams]="{ id: l.id }">Fiche du logement</a>
+    </div>
+  }
+</div>

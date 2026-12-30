@@ -2,16 +2,16 @@
 
 import {
   ChampLigne,
-  Enfant,
   Ligne,
   ParamsPage,
   apj,
   ariary,
+  attention,
   aujourdhui,
   bouton,
   choix,
-  el,
-  formulaireLignes,
+  contenu,
+  info,
   intervalle,
   methode,
   nombre,
@@ -20,7 +20,6 @@ import {
   pageFiche,
   pageListe,
   pageSaisieLignes,
-  titre,
   validation,
 } from '../../apj';
 import {
@@ -31,18 +30,18 @@ import {
   MONTANT_TTC,
   PRIX,
   VENTE,
-  bandeauFacture,
   brouillon,
+  messageFacture,
   montantTtc,
   ongletPaiements,
   pagePaiement,
   pageReglement,
   quantite,
-  tableauArticles,
   totaux,
   valide,
 } from '../commerce/commun';
-import { clientImprime, documentImprime, totauxDocument } from '../commerce/document';
+import { documentImprime, clientImprime, totauxDocument } from '../commerce/document';
+import { TableauArticles } from '../commerce/tableau-articles';
 
 // ===================== liste =====================
 
@@ -110,15 +109,17 @@ async function depuisCommande(p: ParamsPage) {
  * vente/facture-saisie : nouvelle vente (?id_client= ou ?id_commande= : reste a facturer d'une commande) et modification
  * d'un brouillon (&acte=update&id=). La colonne « Disponible » donne le stock vendable dans la commune choisie.
  */
-export async function FactureSaisie(p: ParamsPage): Promise<Enfant> {
-  const modification = p['acte'] === 'update';
+export const FactureSaisie = pageSaisieLignes(async () => {
   const stock = await apj.tout('stock.EtatStock');
   const disponible = new Map(stock.map((s) => [s.id_commune + '|' + s.id_article, Number(s.disponible)]));
-
   // article d'une ligne de commande : il ne se change pas
   const article: ChampLigne = { ...ARTICLE_VENDU, fige: (l) => !!l.id_commande_ligne };
-  const page = pageSaisieLignes({
-    titre: '',
+  return {
+    titre: 'Nouvelle vente',
+    titreModif: "Modification d'une facture",
+    precedent: { page: 'vente/facture-liste' },
+    texte:
+      'Le client est un habitant d’une des communes. La facture est enregistrée en brouillon : elle se vérifie, puis se valide depuis sa fiche.',
     classe: 'vente.Facture',
     champs: {
       id_commune: COMMUNE,
@@ -144,30 +145,22 @@ export async function FactureSaisie(p: ParamsPage): Promise<Enfant> {
     },
     depart: depuisCommande,
     retour: 'vente/facture-fiche',
-  });
-  return [
-    titre(modification ? "Modification d'une facture" : 'Nouvelle vente', 'vente/facture-liste'),
-    el(
-      'p',
-      'Le client est un habitant d’une des communes. La facture est enregistrée en brouillon : elle se vérifie, puis se valide depuis sa fiche.',
-    ),
-    await formulaireLignes(page, modification ? p['id'] : undefined, p),
-  ];
-}
+  };
+});
 
 // ===================== fiche =====================
 
 /** Onglet « Articles » : lignes de la facture, ce qui est livre et ce qu'un avoir a repris. */
-async function Articles(id: string): Promise<Enfant> {
+const articles = contenu(TableauArticles, async (id) => {
   const lignes = await apj.tout('vente.FactureLigneLib', { eq_id_facture: id, ordre: 'id' });
   const avoir = lignes[0]?.type_facture === 'AVOIR';
   const suivi: Record<string, string> =
     lignes[0]?.etat === 11 && !avoir ? { quantite_livree: 'Livré', quantite_avoir: 'Repris (avoir)' } : {};
-  return el('div.box-body', tableauArticles(lignes, suivi));
-}
+  return { lignes, suivi };
+});
 
 /** Onglet « Document (impression) » : facture ou avoir. */
-async function DocumentFacture(id: string): Promise<Enfant> {
+const documentFacture = documentImprime(async (id) => {
   const [{ objet: f }, lignes] = await Promise.all([
     apj.objet('vente.FactureLib', id),
     apj.tout('vente.FactureLigneLib', { eq_id_facture: id, ordre: 'id' }),
@@ -181,7 +174,7 @@ async function DocumentFacture(id: string): Promise<Enfant> {
           ['Payé', ariary(f.montant_paye)],
           ['Reste à payer', ariary(f.montant_reste)],
         ];
-  return documentImprime({
+  return {
     titre: avoir ? 'AVOIR' : 'FACTURE',
     numero: f.numero_lib,
     id_commune: f.id_commune,
@@ -198,23 +191,20 @@ async function DocumentFacture(id: string): Promise<Enfant> {
     remarque: f.remarque,
     signatures: ['Le client', 'Pour la commune'],
     filigrane: f.etat === 1 ? 'BROUILLON' : f.etat === 0 ? 'ANNULÉE' : null,
-  });
-}
+  };
+});
 
 /** vente/facture-fiche : ce qui reste a payer et a livrer, actions selon l'etat, onglets. */
 export const FactureFiche = pageFiche({
   titre: (f) => (f.numero ? 'Facture ' + f.numero : 'Facture (brouillon)'),
   classe: 'vente.FactureLib',
   retour: 'vente/facture-liste',
-  bandeau: (f) =>
+  message: (f) =>
     brouillon(f)
-      ? el(
-          'div.alert.alert-warning',
-          'Brouillon de ',
-          el('b', ariary(f.montant_ttc)),
-          '. « Valider » donne son numéro à la facture et réserve le stock ; « Vente comptant » la valide, livre les articles et encaisse le total en espèces, en une fois.',
+      ? attention(
+          `Brouillon de **${ariary(f.montant_ttc)}**. « Valider » donne son numéro à la facture et réserve le stock ; « Vente comptant » la valide, livre les articles et encaisse le total en espèces, en une fois.`,
         )
-      : bandeauFacture(VENTE, f, f.reste_a_livrer > 0),
+      : messageFacture(VENTE, f, f.reste_a_livrer > 0),
   champs: {
     nom_client: 'Client',
     nom_commune: 'Commune',
@@ -255,7 +245,7 @@ export const FactureFiche = pageFiche({
     { ...bouton('Encaisser', 'vente/paiement-saisie', (f) => ({ id_facture: f.id })), si: (f) => f.montant_reste > 0 },
   ],
   onglets: [
-    onglet('articles', 'Articles', Articles),
+    onglet('articles', 'Articles', articles),
     onglet(
       'livraisons',
       'Livraisons',
@@ -290,43 +280,49 @@ export const FactureFiche = pageFiche({
         vide: 'Aucun avoir',
       }),
     ),
-    onglet('document', 'Document (impression)', DocumentFacture),
+    onglet('document', 'Document (impression)', documentFacture),
   ],
 });
 
 /** vente/paiement-saisie : encaissement ou remboursement d'une facture (?id_facture=). */
-export const PaiementSaisie = (p: ParamsPage) => pagePaiement(VENTE, p);
+export const PaiementSaisie = pagePaiement(VENTE);
 
 /** vente/reglement : un versement pour plusieurs factures d'un client (?id=). */
-export const Reglement = (p: ParamsPage) => pageReglement(VENTE, p);
+export const Reglement = pageReglement(VENTE);
 
 // ===================== livraison =====================
 
-const LIVRAISON = pageSaisieLignes({
-  titre: '',
-  classe: 'vente.Livraison',
-  champs: {
-    date_bon: { libelle: 'Date de livraison', defaut: aujourdhui },
-    remarque: 'Remis à, remarque',
-  },
-  lignes: {
-    titre: 'Articles à livrer',
-    classe: 'stock.BonLigne',
-    liaison: 'id_bon',
-    fixes: true,
-    requis: 'quantite',
+/** vente/livraison-saisie : livraison de tout ou partie d'une facture (?id_facture=). */
+export const LivraisonSaisie = pageSaisieLignes(async ({ id_facture }) => {
+  const [{ objet: f }, lignes] = await Promise.all([
+    apj.objet('vente.FactureLib', id_facture),
+    apj.tout('vente.FactureLigneLib', { eq_id_facture: id_facture, ordre: 'id' }),
+  ]);
+  return {
+    titre: 'Livraison de la facture ' + f.numero_lib,
+    precedent: { page: 'vente/facture-fiche', params: { id: f.id } },
+    message: info(`Client : **${f.nom_client}**. Diminuez une quantité pour une livraison partielle ; le reste se livrera plus tard.`),
+    classe: 'vente.Livraison',
     champs: {
-      designation: { libelle: 'Article', saisie: 'affiche' },
-      facture: { libelle: 'Facturé', saisie: 'affiche' },
-      quantite_livree: { libelle: 'Déjà livré', saisie: 'affiche' },
-      reste: { libelle: 'Reste à livrer', saisie: 'affiche' },
-      quantite: { libelle: 'Quantité livrée', largeur: '15%' },
+      date_bon: { libelle: 'Date de livraison', defaut: aujourdhui },
+      remarque: 'Remis à, remarque',
     },
-  },
-  depart: async (p) => {
-    const lignes = await apj.tout('vente.FactureLigneLib', { eq_id_facture: p['id_facture'], ordre: 'id' });
-    return {
-      entete: { id_facture_client: p['id_facture'] },
+    lignes: {
+      titre: 'Articles à livrer',
+      classe: 'stock.BonLigne',
+      liaison: 'id_bon',
+      fixes: true,
+      requis: 'quantite',
+      champs: {
+        designation: { libelle: 'Article', saisie: 'affiche' },
+        facture: { libelle: 'Facturé', saisie: 'affiche' },
+        quantite_livree: { libelle: 'Déjà livré', saisie: 'affiche' },
+        reste: { libelle: 'Reste à livrer', saisie: 'affiche' },
+        quantite: { libelle: 'Quantité livrée', largeur: '15%' },
+      },
+    },
+    depart: () => ({
+      entete: { id_facture_client: f.id },
       lignes: lignes
         .filter((l) => l.reste_a_livrer > 0)
         .map((l) => ({
@@ -338,25 +334,10 @@ const LIVRAISON = pageSaisieLignes({
           reste: nombre(l.reste_a_livrer),
           quantite: l.reste_a_livrer,
         })),
-    };
-  },
-  retour: 'stock/bon-fiche',
+    }),
+    retour: 'stock/bon-fiche',
+  };
 });
-
-/** vente/livraison-saisie : livraison de tout ou partie d'une facture (?id_facture=). */
-export async function LivraisonSaisie(p: ParamsPage): Promise<Enfant> {
-  const { objet: f } = await apj.objet('vente.FactureLib', p['id_facture'] ?? '');
-  return [
-    titre('Livraison de la facture ' + f.numero_lib, 'vente/facture-fiche', { id: f.id }),
-    el(
-      'div.alert.alert-info',
-      'Client : ',
-      el('b', f.nom_client),
-      '. Diminuez une quantité pour une livraison partielle ; le reste se livrera plus tard.',
-    ),
-    await formulaireLignes(LIVRAISON, undefined, p),
-  ];
-}
 
 /** vente/livraison-liste : bons de livraison (vue STOCK_BON_LIB). */
 export const LivraisonListe = pageListe({
@@ -407,49 +388,42 @@ export const ligneAvoir = (l: Ligne): Ligne => ({
   quantite: l.reste_avoir,
 });
 
-const AVOIR = pageSaisieLignes({
-  titre: '',
-  classe: 'vente.Avoir',
-  champs: {
-    date_facture: { libelle: "Date de l'avoir", defaut: aujourdhui },
-    retour_stock: {
-      ...choix('Marchandise déjà livrée', ['1', 'Rendue par le client : elle revient en stock'], ['0', 'Gardée par le client']),
-      defaut: '1',
-    },
-    remarque: 'Motif (obligatoire)',
-  },
-  lignes: {
-    titre: 'Articles repris',
-    classe: 'vente.FactureLigne',
-    liaison: 'id_facture',
-    fixes: true,
-    requis: 'quantite',
-    champs: LIGNES_AVOIR,
-    calculs: { montant: MONTANT_TTC },
-    totaux: (lignes) => [["Montant de l'avoir", ariary(lignes.reduce((s, l) => s + montantTtc(l), 0))]],
-  },
-  depart: async (p) => {
-    const lignes = await apj.tout('vente.FactureLigneLib', { eq_id_facture: p['id_facture'], ordre: 'id' });
-    return { entete: { id_facture_origine: p['id_facture'] }, lignes: lignes.filter((l) => l.reste_avoir > 0).map(ligneAvoir) };
-  },
-  question: 'Enregistrer cet avoir ? Il est définitif : il reçoit son numéro et ne se modifie plus.',
-  retour: 'vente/avoir-fiche',
-});
-
 /** vente/avoir-saisie : avoir sur tout ou partie d'une facture validee (?id_facture=). */
-export async function AvoirSaisie(p: ParamsPage): Promise<Enfant> {
-  const { objet: f } = await apj.objet('vente.FactureLib', p['id_facture'] ?? '');
-  return [
-    titre('Avoir sur la facture ' + f.numero, 'vente/facture-fiche', { id: f.id }),
-    el(
-      'div.alert.alert-info',
-      'Client : ',
-      el('b', f.nom_client),
-      `, reste à payer ${ariary(f.montant_reste)}. L'avoir est définitif : il diminue ce que le client doit ; si la facture est déjà payée, la différence se rembourse ou sert à payer une autre facture.`,
+export const AvoirSaisie = pageSaisieLignes(async ({ id_facture }) => {
+  const [{ objet: f }, lignes] = await Promise.all([
+    apj.objet('vente.FactureLib', id_facture),
+    apj.tout('vente.FactureLigneLib', { eq_id_facture: id_facture, ordre: 'id' }),
+  ]);
+  return {
+    titre: 'Avoir sur la facture ' + f.numero,
+    precedent: { page: 'vente/facture-fiche', params: { id: f.id } },
+    message: info(
+      `Client : **${f.nom_client}**, reste à payer ${ariary(f.montant_reste)}. L'avoir est définitif : il diminue ce que le client doit ; si la facture est déjà payée, la différence se rembourse ou sert à payer une autre facture.`,
     ),
-    await formulaireLignes(AVOIR, undefined, p),
-  ];
-}
+    classe: 'vente.Avoir',
+    champs: {
+      date_facture: { libelle: "Date de l'avoir", defaut: aujourdhui },
+      retour_stock: {
+        ...choix('Marchandise déjà livrée', ['1', 'Rendue par le client : elle revient en stock'], ['0', 'Gardée par le client']),
+        defaut: '1',
+      },
+      remarque: 'Motif (obligatoire)',
+    },
+    lignes: {
+      titre: 'Articles repris',
+      classe: 'vente.FactureLigne',
+      liaison: 'id_facture',
+      fixes: true,
+      requis: 'quantite',
+      champs: LIGNES_AVOIR,
+      calculs: { montant: MONTANT_TTC },
+      totaux: (lignes) => [["Montant de l'avoir", ariary(lignes.reduce((s, l) => s + montantTtc(l), 0))]],
+    },
+    depart: () => ({ entete: { id_facture_origine: f.id }, lignes: lignes.filter((l) => l.reste_avoir > 0).map(ligneAvoir) }),
+    question: 'Enregistrer cet avoir ? Il est définitif : il reçoit son numéro et ne se modifie plus.',
+    retour: 'vente/avoir-fiche',
+  };
+});
 
 /** vente/avoir-liste : avoirs des clients. */
 export const AvoirListe = pageListe({
@@ -499,5 +473,5 @@ export const AvoirFiche = pageFiche({
     numero_origine: { page: 'vente/facture-fiche', valeur: 'id_facture_origine' },
   },
   boutons: [{ ...bouton('Voir la facture', 'vente/facture-fiche', (a) => ({ id: a.id_facture_origine })), style: 'secondary' }],
-  onglets: [onglet('articles', 'Articles repris', Articles), onglet('document', 'Document (impression)', DocumentFacture)],
+  onglets: [onglet('articles', 'Articles repris', articles), onglet('document', 'Document (impression)', documentFacture)],
 });

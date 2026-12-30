@@ -1,8 +1,8 @@
 // Types du moteur d'affichage APJ : donnees lues par l'API, et descriptions des pages (equivalents TypeScript de
-// PageRecherche / PageInsert / PageConsulte du framework). Les pages s'ecrivent avec les fonctions de ./page.ts.
+// PageRecherche / PageInsert / PageConsulte du framework). Les descriptions s'ecrivent avec les fonctions de ./page.ts.
 
+import type { Type } from '@angular/core';
 import type { Apj } from './api';
-import type { Enfant } from './html';
 
 // ===================== donnees de l'API =====================
 
@@ -11,6 +11,9 @@ export type Ligne = Record<string, any>;
 
 /** Parametres envoyes a l'API ou a une page (?id=...&acte=update). */
 export type Params = Record<string, string | number | boolean | null | undefined>;
+
+/** Parametres de l'adresse de la page, comme request.getParameter : p['id']. */
+export type ParamsPage = Record<string, string>;
 
 export type TypeChamp = 'texte' | 'nombre' | 'date';
 
@@ -105,25 +108,36 @@ export interface Bouton {
   params?: Params | ((objet: Ligne) => Params);
   /** action a la place d'un lien (valider, annuler...) */
   action?: (objet: Ligne) => unknown;
-  /** suppression de l'objet : confirmation, /api/crud acte=delete, puis page retour */
-  supprimer?: { classe: string; question: string; retour: string };
   /** primary (par defaut), secondary, default ; danger = suppression, a gauche dans le pied d'une fiche */
   style?: 'primary' | 'secondary' | 'default' | 'danger';
   /** affiche seulement si la condition est vraie */
   si?: (objet: Ligne) => boolean;
 }
 
+/** Message encadre en tete d'une page ou d'une fiche ; ecrit avec info(...), attention(...), succes(...), danger(...). */
+export interface Message {
+  style: 'info' | 'warning' | 'success' | 'danger';
+  /** **mots en gras** ; un retour a la ligne commence une nouvelle ligne */
+  texte: string;
+  /** lien a la fin du message, et ce qu'il fait */
+  lien?: string;
+  action?: () => unknown;
+}
+
+/** Un message, plusieurs, ou aucun : une condition s'ecrit directement, reste > 0 && attention(...). */
+export type Messages = Message | null | undefined | false | (Message | null | undefined | false)[];
+
 /** Colonnes d'un tableau : champ -> libelle (7 au plus), et liens des colonnes : champ -> page. */
-export interface Tableau {
+export interface ColonnesTableau {
   colonnes: Record<string, string>;
   liens?: Record<string, Lien>;
 }
 
 /** Liste avec recherche (PageRecherche) : classe lue, colonnes, criteres. */
-export interface Recherche extends Tableau {
+export interface Recherche extends ColonnesTableau {
   /** classe du framework (namespace.Classe), en general une vue XLib */
   classe: string;
-  /** criteres du filtre : champ -> libelle, ou intervalle(...), choix(...) */
+  /** criteres du filtre : champ -> libelle, ou intervalle(...), choix(...), liste(...) */
   criteres?: Record<string, string | Critere>;
   /** colonnes totalisees dans la recapitulation : ['montant'], ou avec leur titre { montant: 'Total (Ar)' } */
   somme?: string[] | Record<string, string>;
@@ -135,9 +149,28 @@ export interface Recherche extends Tableau {
 
 // ===================== descriptions des pages =====================
 
+/** Description d'une page, ou fonction qui la calcule d'apres les parametres de l'adresse (?id_facture=...). */
+export type Description<D> = D | ((p: ParamsPage) => D | Promise<D>);
+
+/** Page decrite : renvoyee par pageListe(...), pageSaisie(...), pageFiche(...), et donnee a page(...) dans routes.ts. */
+export interface PageDecrite<D = any> {
+  genre: 'liste' | 'saisie' | 'saisieLignes' | 'action' | 'fiche';
+  description: Description<D>;
+}
+
+/** En-tete d'une page de saisie. */
+export interface EnTeteSaisie {
+  titre: string;
+  /** fleche de retour devant le titre : page et parametres */
+  precedent?: { page: string; params?: Params };
+  /** paragraphe sous le titre */
+  texte?: string;
+  /** message encadre sous le titre : info(...), attention(...) */
+  message?: Messages;
+}
+
 /** Page liste (PageRecherche) : titre, boutons, puis liste avec filtre, export, tri et pagination. */
-export interface PageListe extends Recherche {
-  genre?: 'liste';
+export interface DescriptionListe extends Recherche {
   titre: string;
   /** paragraphe sous le titre */
   texte?: string;
@@ -150,14 +183,9 @@ export interface PageListe extends Recherche {
 }
 
 /** Page de saisie (PageInsert + apresTarif) : creation, et modification avec &acte=update&id=... */
-export interface PageSaisie {
-  genre?: 'saisie';
-  /** titre en creation */
-  titre: string;
+export interface DescriptionSaisie extends EnTeteSaisie {
   /** titre en modification */
   titreModif?: string;
-  /** paragraphe sous le titre */
-  texte?: string;
   /** classe enregistree, ex. 'commune.Commune' */
   classe: string;
   nomtable: string;
@@ -165,6 +193,8 @@ export interface PageSaisie {
   champs: Record<string, string | ChampSaisie>;
   /** champs caches */
   caches?: string[];
+  /** valeurs de depart d'une creation, meme pour un champ cache : { id_facture_client: facture.id } */
+  depart?: Params;
   /** fiche ouverte apres l'enregistrement, avec ?id=<id> */
   retour?: string;
   /** page ouverte apres l'enregistrement, sans l'id enregistre : 'acte/acte-liste' ou { page, params } */
@@ -210,11 +240,8 @@ export interface Depart {
 }
 
 /** Page de saisie d'un document a lignes (PageInsertMultiple + apresMultiple) : en-tete, puis tableau de lignes. */
-export interface PageSaisieLignes {
-  genre?: 'saisieLignes';
-  titre: string;
+export interface DescriptionLignes extends EnTeteSaisie {
   titreModif?: string;
-  texte?: string;
   /** classe du document (ClassMere), ex. 'vente.Facture' */
   classe: string;
   /** champs de l'en-tete : comme pageSaisie */
@@ -223,15 +250,27 @@ export interface PageSaisieLignes {
   caches?: string[];
   lignes: SaisieLignes;
   /** valeurs de depart d'un nouveau document, d'apres les parametres de la page (?id_commande=...) */
-  depart?: (params: Record<string, string>) => Promise<Depart | null> | Depart | null;
+  depart?: (p: ParamsPage) => Promise<Depart | null> | Depart | null;
   /** question posee avant d'enregistrer un document definitif : « Enregistrer cet avoir ? Il est définitif. » */
   question?: string;
   /** fiche ouverte apres l'enregistrement, avec ?id=<id> */
   retour: string;
 }
 
+/** Page dont les champs ne sont pas ceux d'une classe : ils sont envoyes a une action (methode metier). */
+export interface DescriptionAction extends EnTeteSaisie {
+  /** champs, comme pageSaisie : liste(...), choix(...), { libelle, saisie: 'date', defaut } */
+  champs: Record<string, string | ChampSaisie>;
+  /** libelle du bouton */
+  libelle: string;
+  /** recoit les valeurs saisies : (v) => apj.executer('caisse.MouvementCaisse', 'virer', v) */
+  action: (valeurs: Record<string, string>) => Promise<unknown>;
+  /** page ouverte quand l'action a reussi */
+  apres: { page: string; params?: Params };
+}
+
 /** Liste liee affichee sous une fiche (fokontany d'une commune...). */
-export interface ListeLiee extends Tableau {
+export interface ListeLiee extends ColonnesTableau {
   titre: string;
   /** paragraphe sous le titre */
   texte?: string;
@@ -244,15 +283,8 @@ export interface ListeLiee extends Tableau {
   vide?: string;
 }
 
-/** Resume d'une fiche (encadre sous les details) : « texte : valeur », la valeur en gras. */
-export interface Resume {
-  texte: string;
-  valeur: string;
-}
-
-/** Page fiche (PageConsulte) : un objet, boutons Modifier / Supprimer, listes liees. */
-export interface PageFiche {
-  genre?: 'fiche';
+/** Page fiche (PageConsulte) : un objet, boutons Modifier / Supprimer, listes liees ou onglets. */
+export interface DescriptionFiche {
   /** titre fixe, ou calcule depuis l'objet : (facture) => 'Facture ' + facture.numero */
   titre: string | ((objet: Ligne) => string);
   /** classe lue, en general une vue XLib */
@@ -264,15 +296,15 @@ export interface PageFiche {
   /** a la place de libelles : seulement ces champs, dans cet ordre (champ -> libelle) */
   champs?: Record<string, string>;
   /** message en tete de la fiche (situation, ce qui reste a faire), calcule depuis l'objet */
-  bandeau?: (objet: Ligne) => Enfant | Promise<Enfant>;
+  message?: (objet: Ligne) => Messages | Promise<Messages>;
   /** champs caches */
   masques?: string[];
   /** liens sur des champs : champ -> page (valeur = le champ) */
   liens?: Record<string, Lien>;
   /** liens sous la fiche (« Voir la commune »), separes par un point */
   voir?: Bouton[];
-  /** resume calcule, affiche sous la fiche dans un encadre : « texte : valeur » (valeur en gras) */
-  resume?: (objet: Ligne, apj: Apj) => Promise<Resume>;
+  /** resume calcule, affiche sous les details dans un encadre */
+  resume?: (objet: Ligne, api: Apj) => Promise<Messages>;
   /** page de modification : bouton Modifier (?acte=update&id=) */
   modifier?: string;
   /** suppression : bouton Supprimer (classe enregistree, question de confirmation) */
@@ -287,7 +319,7 @@ export interface PageFiche {
 }
 
 /** Onglet liste d'une fiche : liste filtree sur l'identifiant de la fiche (sans pagination). */
-export interface OngletListe extends Recherche {
+export interface DescriptionOnglet extends Recherche {
   /** criteres fixes calcules depuis l'identifiant de la fiche : (id) => ({ eq_id_personne: id }) */
   filtres: (id: string) => Params;
   /** texte quand la liste est vide */
@@ -298,20 +330,22 @@ export interface OngletListe extends Recherche {
   outils?: boolean;
 }
 
-/** Contenu d'un onglet ecrit en TypeScript : fonction qui recoit l'identifiant de la fiche et renvoie l'affichage. */
-export type ContenuOnglet = (id: string) => Promise<Enfant> | Enfant;
+/** Contenu d'un onglet : un composant Angular et ses entrees (input), lues d'apres l'identifiant de la fiche. */
+export interface ContenuOnglet {
+  composant: Type<unknown>;
+  entrees: (id: string) => Record<string, unknown> | Promise<Record<string, unknown>>;
+}
 
-/** Onglet d'une fiche (&tab=code) : contenu ecrit en TypeScript ou liste. Ecrit avec onglet(...) de page.ts. */
+/** Onglet d'une fiche (&tab=code). Ecrit avec onglet(...) de page.ts. */
 export interface Onglet {
   code: string;
   libelle: string;
-  contenu?: ContenuOnglet;
-  liste?: OngletListe;
+  contenu: DescriptionOnglet | ContenuOnglet;
 }
 
 // ===================== interne au moteur =====================
 
-/** Champ pret a etre affiche par apj-champs. */
+/** Champ de formulaire pret a etre affiche : ses choix sont charges. */
 export interface ChampRendu {
   nom: string;
   libelle: string;
@@ -320,6 +354,9 @@ export interface ChampRendu {
   estVide: boolean;
   libelleVide: string;
 }
+
+/** Valeurs d'un formulaire : nom du champ -> valeur (dates au format JJ/MM/AAAA du framework). */
+export type Valeurs = Record<string, string>;
 
 export interface Utilisateur {
   id: string;

@@ -1,0 +1,55 @@
+@let s = saisie();
+<apj-fenetre (fermer)="fermer.emit()">
+  <form id="pagerecherche" class="box" (ngSubmit)="valider()">
+    <div class="box-body">
+      <div class="tableauaffiche">
+        <h3 class="h520pxSemibold m-0">Choix des colonnes à afficher</h3>
+        <div class="input-container">
+          @for (colonne of s.colonnes; track $index) {
+            <div class="form-input">
+              <label class="input-label" [for]="'colAffiche' + ($index + 1)">Colonne {{ $index + 1 }}</label>
+              <select
+                class="form-control"
+                [id]="'colAffiche' + ($index + 1)"
+                [name]="'colAffiche' + ($index + 1)"
+                [(ngModel)]="s.colonnes[$index]"
+              >
+                <option value="">-</option>
+                @for (c of champs(); track c.nom) {
+                  <option [value]="c.nom">{{ c.libelle }}</option>
+                }
+              </select>
+            </div>
+          }
+        </div>
+      </div>
+      <div class="triecolonne">
+        <h3 class="box-title h520pxSemibold m-0"><span>Tri</span></h3>
+        <div class="input-container">
+          <div class="form-input">
+            <label for="colonne">Colonne</label>
+            <select id="colonne" name="colonne" class="form-control" [(ngModel)]="s.tri">
+              <option value="">-</option>
+              @for (c of champs(); track c.nom) {
+                <option [value]="c.nom">{{ c.libelle }}</option>
+              }
+            </select>
+          </div>
+          <div class="form-input">
+            <label for="ordre">Ordre</label>
+            <select id="ordre" name="ordre" class="form-control" [(ngModel)]="s.sens">
+              <option value="asc">Croissant</option>
+              <option value="desc">Décroissant</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="box-footer borderless">
+        <input type="submit" class="btn btn-primary pull-right" value="Afficher" />
+        <button type="button" class="btn btn-secondary pull-right" style="margin-right: 8px" (click)="saisie.set(depart())">
+          Réinitialiser
+        </button>
+      </div>
+    </div>
+  </form>
+</apj-fenetre>

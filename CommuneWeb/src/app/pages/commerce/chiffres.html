@@ -1,0 +1,24 @@
+<thead>
+  <tr>
+    @for (c of chiffres(); track c.titre) {
+      <th>{{ c.titre }}</th>
+    }
+  </tr>
+</thead>
+<tbody>
+  <tr>
+    @for (c of chiffres(); track c.titre) {
+      <td>
+        <b style="font-size: 18px">{{ c.valeur }}</b>
+        @if (c.detail) {
+          <div class="help-block" style="text-transform: none">{{ c.detail }}</div>
+        }
+        @if (c.lien; as lien) {
+          <div class="help-block" style="text-transform: none">
+            <a [routerLink]="'/' + lien.page" [queryParams]="lien.params">{{ lien.libelle }}</a>
+          </div>
+        }
+      </td>
+    }
+  </tr>
+</tbody>

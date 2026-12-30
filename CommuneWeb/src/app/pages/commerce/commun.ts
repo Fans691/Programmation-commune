@@ -1,26 +1,23 @@
-// Elements communs aux ventes et aux achats : articles des formulaires, montants, tableau des articles d'un document,
-// paiement d'une facture.
+// Elements communs aux ventes et aux achats : articles des formulaires, montants, paiement d'une facture.
 
 import {
   ChampLigne,
-  Enfant,
   Ligne,
-  PageSaisie,
-  ParamsPage,
-  alerte,
+  Messages,
   apj,
   ariary,
+  attention,
   aujourdhui,
   choix,
-  el,
-  formulaire,
-  formulaireAction,
+  info,
   liste,
   nombre,
   ongletListe,
+  pageAction,
   pageSaisie,
   recharger,
-  titre,
+  somme,
+  succes,
   versNombre,
 } from '../../apj';
 
@@ -96,57 +93,6 @@ export function quantite(l: Ligne, champ = 'quantite'): string {
   return nombre(l[champ]) + (l.unite ? ' ' + l.unite : '');
 }
 
-/**
- * Tableau des articles d'un document (onglet « Articles ») : article, quantite, prix, TVA, montant, puis les colonnes de
- * suivi : { quantite_livree: 'Livré', quantite_avoir: 'Repris (avoir)' }.
- */
-export function tableauArticles(lignes: Ligne[], suivi: Record<string, string> = {}): HTMLElement {
-  const total = (champ: string) => ariary(lignes.reduce((s, l) => s + Number(l[champ] ?? 0), 0));
-  const colonnesSuivi = Object.entries(suivi);
-  return el(
-    'table.table.table-striped.table-bordered.table-condensed',
-    el(
-      'thead',
-      el(
-        'tr',
-        el('th', 'Article'),
-        ['Quantité', 'Prix unitaire', 'TVA', 'Montant TTC', ...colonnesSuivi.map(([, libelle]) => libelle)].map((t) =>
-          el('th.text-right', t),
-        ),
-      ),
-    ),
-    el(
-      'tbody',
-      lignes.map((l) =>
-        el(
-          'tr',
-          el('td', l.designation, el('small.text-muted', ' ' + l.code_article)),
-          el('td.text-right', quantite(l)),
-          el('td.text-right', ariary(l.prix_unitaire), l.remise > 0 && el('small.text-muted', ' −' + nombre(l.remise) + ' %')),
-          el('td.text-right', nombre(l.tva) + ' %'),
-          el('td.text-right', ariary(l.montant_ttc)),
-          colonnesSuivi.map(([champ]) => el('td.text-right', nombre(l[champ]))),
-        ),
-      ),
-    ),
-    el(
-      'tfoot',
-      [
-        ['Total HT', 'montant_ht'],
-        ['TVA', 'montant_tva'],
-        ['Total TTC', 'montant_ttc'],
-      ].map(([libelle, champ]) =>
-        el(
-          'tr',
-          el('th.text-right', { colspan: 4 }, libelle),
-          el('th.text-right', total(champ)),
-          colonnesSuivi.length > 0 && el('th', { colspan: colonnesSuivi.length }),
-        ),
-      ),
-    ),
-  );
-}
-
 // ===================== paiement d'une facture =====================
 
 /** Modes de paiement (CAISSE_MOUVEMENT.MODE_PAIEMENT). */
@@ -205,74 +151,69 @@ export const fichePiece = (cote: Cote) => (piece: Ligne) =>
 /** Champs du mouvement de caisse calcules par le metier, jamais saisis. */
 const CACHES = ['id_facture_client', 'id_facture_achat', 'id_mouvement_lie', 'sens', 'nature', 'libelle', 'etat', 'iduser'];
 
-const description = (cote: Cote, facture: Ligne): PageSaisie =>
-  pageSaisie({
-    titre: cote.payer,
-    classe: cote.module + '.Paiement',
-    nomtable: 'CAISSE_MOUVEMENT',
-    champs: {
-      id_caisse: caisses(facture.id_commune),
-      montant: 'Montant (Ar)',
-      date_mouvement: { libelle: 'Date', defaut: aujourdhui },
-      mode_paiement: { ...MODE_PAIEMENT, defaut: 'ESPECES' },
-    },
-    caches: CACHES,
-    apres: { page: cote.module + '/facture-fiche', params: { id: facture.id, tab: 'paiements' } },
-  });
-
 /**
  * Page de paiement d'une facture (?id_facture=) : le sens vient de ce qui reste. Reste positif : paiement ; negatif
  * (avoir sur une facture deja payee) : remboursement. Un paiement partiel est possible.
  */
-export async function pagePaiement(cote: Cote, p: ParamsPage): Promise<Enfant> {
-  const f = (await apj.objet(cote.module + '.FactureLib', p['id_facture'] ?? '')).objet;
-  const reste = Number(f.montant_reste);
-  return [
-    titre(`${reste < 0 ? cote.rembourser : cote.payer} : facture ${f.numero}`, cote.module + '/facture-fiche', { id: f.id }),
-    el(
-      'div.alert.alert-info',
-      el('b', f[cote.nomTiers]),
-      ` — facture ${ariary(f.montant_ttc)}, avoirs ${ariary(f.montant_avoir)}, déjà payé ${ariary(f.montant_paye)}. `,
-      reste < 0 ? 'À rembourser : ' : 'Reste à payer : ',
-      el('b', ariary(Math.abs(reste))),
-    ),
-    await formulaire(description(cote, f), undefined, { [cote.champFacture]: f.id, montant: Math.abs(reste) }),
-  ];
+export function pagePaiement(cote: Cote) {
+  return pageSaisie(async (p) => {
+    const { objet: f } = await apj.objet(cote.module + '.FactureLib', p['id_facture']);
+    const reste = Number(f.montant_reste);
+    const montant = Math.abs(reste);
+    return {
+      titre: `${reste < 0 ? cote.rembourser : cote.payer} : facture ${f.numero}`,
+      precedent: { page: cote.module + '/facture-fiche', params: { id: f.id } },
+      message: info(
+        `**${f[cote.nomTiers]}** — facture ${ariary(f.montant_ttc)}, avoirs ${ariary(f.montant_avoir)}, déjà payé ${ariary(f.montant_paye)}. ` +
+          `${reste < 0 ? 'À rembourser' : 'Reste à payer'} : **${ariary(montant)}**`,
+      ),
+      classe: cote.module + '.Paiement',
+      nomtable: 'CAISSE_MOUVEMENT',
+      champs: {
+        id_caisse: caisses(f.id_commune),
+        montant: 'Montant (Ar)',
+        date_mouvement: { libelle: 'Date', defaut: aujourdhui },
+        mode_paiement: { ...MODE_PAIEMENT, defaut: 'ESPECES' },
+      },
+      caches: CACHES,
+      depart: { [cote.champFacture]: f.id, montant },
+      apres: { page: cote.module + '/facture-fiche', params: { id: f.id, tab: 'paiements' } },
+    };
+  });
 }
 
 /** Page de reglement de plusieurs factures du meme client ou fournisseur (?id=) : les plus anciennes sont payees d'abord. */
-export async function pageReglement(cote: Cote, p: ParamsPage): Promise<Enfant> {
-  const id = p['id'] ?? '';
-  const [{ objet: t }, dues] = await Promise.all([
-    apj.objet(cote.classeTiers, id),
-    apj.tout(cote.module + '.FactureLib', {
-      ['eq_' + cote.champTiers]: id,
-      min_montant_reste: 1,
-      ordre: 'date_echeance, date_facture, id',
-    }),
-  ]);
-  return [
-    titre(`Régler les factures de ${[t.nom, t.prenom].filter(Boolean).join(' ')}`, cote.ficheTiers, { id, tab: cote.ongletFactures }),
-    el(
-      'div.alert.alert-info',
-      `${dues.length} facture(s) à payer, `,
-      el('b', ariary(dues.reduce((s, f) => s + Number(f.montant_reste), 0))),
-      ' : ',
-      dues.map((f) => `${f.numero} (${f.nom_commune}) ${ariary(f.montant_reste)}`).join(', ') || 'aucune',
-      '. Le montant paie les échéances les plus anciennes d’abord, dans la commune de la caisse choisie.',
-    ),
-    await formulaireAction({
+export function pageReglement(cote: Cote) {
+  return pageAction(async ({ id }) => {
+    const [{ objet: tiers }, dues] = await Promise.all([
+      apj.objet(cote.classeTiers, id),
+      apj.tout(cote.module + '.FactureLib', {
+        ['eq_' + cote.champTiers]: id,
+        min_montant_reste: 1,
+        ordre: 'date_echeance, date_facture, id',
+      }),
+    ]);
+    const total = somme(dues, 'montant_reste');
+    const factures = dues.map((f) => `${f.numero} (${f.nom_commune}) ${ariary(f.montant_reste)}`).join(', ') || 'aucune';
+    const fiche = { page: cote.ficheTiers, params: { id, tab: cote.ongletFactures } };
+    return {
+      titre: `Régler les factures de ${[tiers.nom, tiers.prenom].filter(Boolean).join(' ')}`,
+      precedent: fiche,
+      message: info(
+        `${dues.length} facture(s) à payer, **${ariary(total)}** : ${factures}. ` +
+          'Le montant paie les échéances les plus anciennes d’abord, dans la commune de la caisse choisie.',
+      ),
       champs: {
         id_caisse: caisses(),
-        montant: { libelle: 'Montant (Ar)', defaut: String(dues.reduce((s, f) => s + Number(f.montant_reste), 0)) },
+        montant: { libelle: 'Montant (Ar)', defaut: String(total) },
         date_mouvement: { libelle: 'Date', saisie: 'date', defaut: aujourdhui },
         mode_paiement: MODE_PAIEMENT,
       },
       libelle: 'Enregistrer le règlement',
       action: (v) => apj.executer(cote.module + '.Paiement', 'regler', { ...v, montant: versNombre(v['montant']), [cote.champTiers]: id }),
-      apres: { page: cote.ficheTiers, params: { id, tab: cote.ongletFactures } },
-    }),
-  ];
+      apres: fiche,
+    };
+  });
 }
 
 /** Onglet « Paiements » d'une facture : paiements, remboursements et avoirs utilises ; un mouvement annule reste affiche. */
@@ -299,53 +240,34 @@ export function ongletPaiements(cote: Cote) {
 
 /**
  * Message en tete d'une facture : ce qui reste a payer ou a rembourser, le retard, et l'avoir disponible du client ou du
- * fournisseur sur ses autres factures de la commune (bouton pour l'utiliser).
+ * fournisseur sur ses autres factures de la commune (lien pour l'utiliser).
  */
-export async function bandeauFacture(cote: Cote, f: Ligne, aLivrer = false): Promise<Enfant> {
+export async function messageFacture(cote: Cote, f: Ligne, aLivrer = false): Promise<Messages> {
   const reste = Number(f.montant_reste);
-  if (f.etat === 0) return el('div.alert.alert-warning', 'Facture annulée.');
-  if (reste < 0) {
-    return el(
-      'div.alert.alert-warning',
-      'Trop payé après un avoir : ',
-      el('b', ariary(-reste)),
-      ' à rembourser, ou à utiliser sur une autre facture.',
-    );
-  }
-  if (reste === 0) return el('div.alert.alert-success', 'Facture soldée.', aLivrer && ' Il reste des articles à livrer.');
+  const livraison = aLivrer ? ' Il reste des articles à livrer.' : '';
+  if (f.etat === 0) return attention('Facture annulée.');
+  if (reste < 0) return attention(`Trop payé après un avoir : **${ariary(-reste)}** à rembourser, ou à utiliser sur une autre facture.`);
+  if (reste === 0) return succes('Facture soldée.' + livraison);
+
   const autres = await apj.tout(cote.module + '.FactureLib', {
     ['eq_' + cote.champTiers]: f[cote.champTiers],
     eq_id_commune: f.id_commune,
     max_montant_reste: -1,
   });
-  const avoir = autres.reduce((s, x) => s - Number(x.montant_reste), 0);
-  const utiliser = async (ev: Event) => {
-    ev.preventDefault();
-    if (!confirm(`Utiliser l'avoir disponible pour payer la facture ${f.numero} ?`)) return;
-    try {
-      await apj.executer(cote.module + '.Paiement', 'utiliserAvoir', { id: f.id });
-      recharger();
-    } catch (e) {
-      alerte(e);
-    }
-  };
+  const avoir = -somme(autres, 'montant_reste');
+  const echeance = f.jours_retard > 0 ? `échéance dépassée de **${nombre(f.jours_retard)} jour(s)**` : `échéance le ${f.date_echeance}`;
   return [
-    el(
-      'div.alert.alert-warning',
-      'Reste à payer : ',
-      el('b', ariary(reste)),
-      f.jours_retard > 0 ? [', échéance dépassée de ', el('b', nombre(f.jours_retard) + ' jour(s)')] : `, échéance le ${f.date_echeance}`,
-      '.',
-      aLivrer && ' Il reste des articles à livrer.',
-    ),
-    avoir > 0 &&
-      el(
-        'div.alert.alert-info',
-        el('b', f[cote.nomTiers]),
-        ' a un avoir disponible de ',
-        el('b', ariary(avoir)),
-        '. ',
-        el('a', { href: '#', onclick: utiliser }, 'Utiliser cet avoir pour payer cette facture'),
-      ),
+    attention(`Reste à payer : **${ariary(reste)}**, ${echeance}.${livraison}`),
+    avoir > 0 && {
+      ...info(`**${f[cote.nomTiers]}** a un avoir disponible de **${ariary(avoir)}**. `),
+      lien: 'Utiliser cet avoir pour payer cette facture',
+      action: () => utiliserAvoir(cote, f),
+    },
   ];
+}
+
+async function utiliserAvoir(cote: Cote, f: Ligne): Promise<void> {
+  if (!confirm(`Utiliser l'avoir disponible pour payer la facture ${f.numero} ?`)) return;
+  await apj.executer(cote.module + '.Paiement', 'utiliserAvoir', { id: f.id });
+  recharger();
 }

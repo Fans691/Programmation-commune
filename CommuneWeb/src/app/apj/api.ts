@@ -20,9 +20,24 @@ function encoder(p?: Params): URLSearchParams {
   return u;
 }
 
+let connexionDemandee = false;
+
+/** Session expiree : message (une seule fois), puis page de connexion ; la page est quittee, la reponse n'arrive jamais. */
+function demanderConnexion(message: string): Promise<never> {
+  if (!connexionDemandee) {
+    connexionDemandee = true;
+    alert(message);
+    location.href = '/app/';
+  }
+  return new Promise<never>(() => undefined);
+}
+
 /** Appel d'une servlet : en-tete X-Requested-With exige par les servlets ; session expiree (401) : page de connexion. */
 async function appeler<T>(url: string, init: RequestInit): Promise<T> {
-  const r = await fetch(url, { ...init, headers: { ...(init.headers as Record<string, string>), 'X-Requested-With': 'XMLHttpRequest' } });
+  const headers = { ...(init.headers as Record<string, string>), 'X-Requested-With': 'XMLHttpRequest' };
+  const r = await fetch(url, { ...init, headers }).catch(() => {
+    throw new ErreurApi("Le serveur ne répond pas : vérifiez que l'application est lancée.", 0);
+  });
   const texte = await r.text();
   let corps: unknown = null;
   try {
@@ -31,8 +46,8 @@ async function appeler<T>(url: string, init: RequestInit): Promise<T> {
     corps = null;
   }
   if (!r.ok) {
-    if (r.status === 401 && !url.startsWith('/api/session') && !url.startsWith('/api/connexion')) location.href = '/app/';
     const message = (corps as { erreur?: string } | null)?.erreur ?? r.status + ' ' + r.statusText;
+    if (r.status === 401 && !url.startsWith('/api/session') && !url.startsWith('/api/connexion')) return demanderConnexion(message);
     throw new ErreurApi(message, r.status);
   }
   return corps as T;
@@ -69,8 +84,8 @@ export const apj = {
   },
 
   /** Un objet par son identifiant (PageConsulte). */
-  objet(classe: string, id: string): Promise<Fiche> {
-    return get<Fiche>('/api/objet', { classe, id });
+  objet(classe: string, id: string | undefined): Promise<Fiche> {
+    return get<Fiche>('/api/objet', { classe, id: id ?? '' });
   },
 
   /** Champs d'une classe et valeurs par defaut (PageInsert). */

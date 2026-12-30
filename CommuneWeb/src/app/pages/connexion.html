@@ -1,0 +1,68 @@
+<div class="frame">
+  <section class="panel-left">
+    <header class="brand" style="text-align: center; margin-top: 70px">
+      <img class="logo" src="/assets/img/logo-activo.png" alt="Logo" />
+    </header>
+    <main class="card">
+      <h1>Connexion</h1>
+      <p class="subtitle">Accédez à vos outils de gestion</p>
+      <form class="form" ngNativeValidate (ngSubmit)="connecter(identifiant.value, passe.value)">
+        <label class="field">
+          <span class="label">Identifiant</span>
+          <span class="input-wrap">
+            <span class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                <path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5zm0 2c-5.33 0-8 2.67-8 6a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1c0-3.33-2.67-6-8-6z" />
+              </svg>
+            </span>
+            <input #identifiant type="text" name="identifiant" placeholder="Entrez votre identifiant" required />
+          </span>
+        </label>
+        <label class="field">
+          <span class="label">Mot de passe</span>
+          <span class="input-wrap">
+            <span class="icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                <path
+                  d="M17 10h-1V7a4 4 0 0 0-8 0v3H7a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7a2 2 0 0 0-2-2zm-6 0V7a3 3 0 0 1 6 0v3z"
+                />
+              </svg>
+            </span>
+            <input
+              #passe
+              id="password-input"
+              [type]="visible() ? 'text' : 'password'"
+              name="passe"
+              placeholder="Entrez votre mot de passe"
+              required
+            />
+            @let aide = visible() ? 'Masquer le mot de passe' : 'Afficher le mot de passe';
+            <button
+              id="toggle-password"
+              class="toggle-eye"
+              type="button"
+              [attr.aria-pressed]="visible()"
+              [attr.aria-label]="aide"
+              [title]="aide"
+              (click)="visible.set(!visible())"
+            >
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                <path
+                  d="M12 5C7 5 2.73 8.11 1 12c1.73 3.89 6 7 11 7s9.27-3.11 11-7c-1.73-3.89-6-7-11-7zm0 12a5 5 0 1 1 5-5 5 5 0 0 1-5 5zm0-8a3 3 0 1 0 3 3 3 3 0 0 0-3-3z"
+                />
+              </svg>
+            </button>
+          </span>
+        </label>
+        <button id="login-btn" class="btn-primary" type="submit" [disabled]="envoi.enCours()">
+          <span id="login-btn-text">Se connecter</span>
+        </button>
+      </form>
+    </main>
+    <footer class="footer">
+      <img class="logo" src="/assets/img/Logo-Async-Footer.png" alt="Logo Async" />
+      <span class="by">by BICI</span>
+    </footer>
+  </section>
+  <aside class="panel-right" aria-hidden="true"><div class="image"></div></aside>
+</div>

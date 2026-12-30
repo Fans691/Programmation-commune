@@ -1,162 +1,27 @@
-// Tresorerie : recettes et depenses, journal, operations diverses, virements et caisses de la commune.
+// Tresorerie : journal, operations diverses, virements et caisses de la commune. Recettes et depenses : budget.ts.
 
 import {
-  Enfant,
-  Ligne,
-  ParamsPage,
   annulation,
   apj,
   ariary,
+  attention,
   aujourdhui,
   bouton,
-  cadre,
   choix,
-  el,
-  formulaireAction,
-  graphiqueMois,
-  grouper,
+  contenu,
+  danger,
+  info,
   intervalle,
-  lien,
   onglet,
   ongletListe,
+  pageAction,
   pageFiche,
   pageListe,
   pageSaisie,
-  parMois,
-  repartition,
-  somme,
-  tableau,
-  titre,
   versNombre,
 } from '../../apj';
-import { chiffres, criteres, filtrePeriode, periode } from '../commerce/analyse';
 import { COMMUNE, caisses, valide } from '../commerce/commun';
-import { recuImprime } from '../commerce/document';
-
-// ===================== recettes et depenses =====================
-
-/**
- * Recette et depense d'une ligne du journal. Un remboursement diminue les ventes (ou les achats) au lieu de compter comme
- * une depense (ou une recette) ; un avoir utilise d'une facture a l'autre s'annule donc de lui-meme.
- */
-function classer(j: Ligne): Ligne {
-  const net = Number(j.entree) - Number(j.sortie);
-  const recette = j.nature === 'ACTE' || j.nature === 'VENTE' ? net : j.nature === 'AUTRE' ? Number(j.entree) : 0;
-  const depense = j.nature === 'ACHAT' ? -net : j.nature === 'AUTRE' ? Number(j.sortie) : 0;
-  return { ...j, recette, depense };
-}
-
-const NATURES: Record<string, string> = {
-  ACTE: 'Actes payés',
-  VENTE: 'Ventes encaissées',
-  ACHAT: 'Achats payés',
-  AUTRE: 'Opérations diverses',
-};
-
-/** tresorerie/budget : argent recu (actes, ventes, autres) et depense (achats, autres) sur la periode, solde des caisses. */
-export async function Budget(p: ParamsPage): Promise<Enfant> {
-  const choixPeriode = periode(p);
-  const [journal, soldes] = await Promise.all([
-    apj.tout('caisse.Journal', {
-      eq_etat: 11,
-      ne_nature: 'VIREMENT',
-      ...criteres(choixPeriode, 'date_mouvement'),
-      ordre: 'date_mouvement desc, id desc',
-    }),
-    apj.tout('caisse.CaisseLib', { eq_id_commune: choixPeriode.commune, ordre: 'nom_commune, id' }),
-  ]);
-  const lignes = journal.map(classer);
-  const recettes = somme(lignes, 'recette');
-  const depenses = somme(lignes, 'depense');
-  const { du, au } = choixPeriode;
-  const avecMois = lignes.length > 0 || (du !== '' && au !== '');
-  const moisRecettes = avecMois ? parMois(lignes, 'date_mouvement', 'recette', du, au) : [];
-  const moisDepenses = avecMois ? parMois(lignes, 'date_mouvement', 'depense', du, au) : [];
-
-  const parNature = (titreTableau: string, champ: 'recette' | 'depense', total: number, barre: string) =>
-    cadre(
-      el('h4', titreTableau),
-      repartition({
-        colonnes: ['Origine'],
-        titreMontant: 'Montant',
-        lignes: grouper(
-          lignes.filter((l) => l[champ] !== 0),
-          (l) => [NATURES[l.nature]],
-          champ,
-        ),
-        total,
-        barre,
-        largeur: '35%',
-        vide: 'Rien sur la période',
-      }),
-    );
-
-  return [
-    titre('Recettes et dépenses de la commune'),
-    await filtrePeriode('tresorerie/budget', choixPeriode),
-    cadre(
-      chiffres(
-        ['Recettes', ariary(recettes), 'Actes, ventes et autres entrées'],
-        ['Dépenses', ariary(depenses), 'Achats et autres sorties'],
-        ['Résultat de la période', ariary(recettes - depenses)],
-        ['Argent en caisse', ariary(somme(soldes, 'solde')), 'Solde actuel de toutes les caisses'],
-      ),
-      el(
-        'p.help-block',
-        'Argent réellement reçu et payé. Les virements entre caisses ne comptent pas. Détail des actes : ',
-        lien('acte/budget', {}, 'recettes des actes'),
-        '.',
-      ),
-    ),
-    cadre(
-      el('h4', 'Évolution par mois'),
-      moisRecettes.length > 0
-        ? await graphiqueMois([
-            { titre: 'Recettes (Ar)', couleur: '#00a65a', mois: moisRecettes },
-            { titre: 'Dépenses (Ar)', couleur: '#dd4b39', mois: moisDepenses },
-          ])
-        : el('p', el('i', 'Rien sur la période')),
-    ),
-    parNature('Recettes par origine', 'recette', recettes, 'progress-bar-green'),
-    parNature('Dépenses par origine', 'depense', depenses, 'progress-bar-red'),
-    cadre(
-      el('h4', 'Caisses'),
-      tableau(
-        {
-          colonnes: {
-            nom: 'Caisse',
-            nom_commune: 'Commune',
-            type_lib: 'Type',
-            entrees: 'Entrées (Ar)',
-            sorties: 'Sorties (Ar)',
-            solde: 'Solde (Ar)',
-          },
-          liens: { nom: 'tresorerie/caisse-fiche' },
-        },
-        soldes,
-        { vide: 'Aucune caisse', condense: true },
-      ),
-    ),
-    cadre(
-      el('h4', 'Dernières opérations'),
-      tableau(
-        {
-          colonnes: {
-            date_mouvement: 'Date',
-            nature_lib: 'Nature',
-            libelle: 'Opération',
-            nom_commune: 'Commune',
-            entree: 'Entrée (Ar)',
-            sortie: 'Sortie (Ar)',
-          },
-        },
-        lignes.slice(0, 15),
-        { vide: 'Aucune opération', condense: true },
-      ),
-      lien('tresorerie/journal', {}, 'Voir tout le journal'),
-    ),
-  ];
-}
+import { RecuImprime } from '../commerce/recu';
 
 // ===================== journal =====================
 
@@ -203,9 +68,9 @@ export const MouvementFiche = pageFiche({
   titre: (m) => (m.sens === 'ENTREE' ? "Entrée d'argent " : "Sortie d'argent ") + m.id,
   classe: 'caisse.Journal',
   retour: 'tresorerie/journal',
-  bandeau: (m) => [
-    m.etat === 0 && el('div.alert.alert-warning', 'Mouvement annulé : il n’a plus d’effet sur la caisse.'),
-    m.id_acte && el('div.alert.alert-info', 'Acte payé : cette recette vient du registre des actes.'),
+  message: (m) => [
+    m.etat === 0 && attention('Mouvement annulé : il n’a plus d’effet sur la caisse.'),
+    m.id_acte && info('Acte payé : cette recette vient du registre des actes.'),
   ],
   champs: {
     date_mouvement: 'Date',
@@ -236,7 +101,13 @@ export const MouvementFiche = pageFiche({
     },
     { ...bouton("Voir l'acte", 'acte/acte-fiche', (m) => ({ id: m.id_acte })), style: 'secondary', si: (m) => !!m.id_acte },
   ],
-  onglets: [onglet('recu', 'Reçu (impression)', async (id) => recuImprime((await apj.objet('caisse.Journal', id)).objet))],
+  onglets: [
+    onglet(
+      'recu',
+      'Reçu (impression)',
+      contenu(RecuImprime, async (id) => ({ mouvement: (await apj.objet('caisse.Journal', id)).objet })),
+    ),
+  ],
 });
 
 // ===================== saisies =====================
@@ -259,26 +130,21 @@ export const OperationSaisie = pageSaisie({
 });
 
 /** tresorerie/virement-saisie : argent passe d'une caisse a une autre (versement a la banque...). */
-export async function VirementSaisie(): Promise<Enfant> {
-  return [
-    titre('Virement entre caisses', 'tresorerie/journal'),
-    el(
-      'p',
-      'Passage d’une caisse à une autre de la même commune (versement des espèces à la banque...). Ce n’est ni une recette ni une dépense.',
-    ),
-    await formulaireAction({
-      champs: {
-        id_depart: { ...caisses(), libelle: 'De la caisse' },
-        id_arrivee: { ...caisses(), libelle: 'Vers la caisse', estVide: true },
-        montant: 'Montant (Ar)',
-        date_mouvement: { libelle: 'Date', saisie: 'date', defaut: aujourdhui },
-      },
-      libelle: 'Enregistrer le virement',
-      action: (v) => apj.executer('caisse.MouvementCaisse', 'virer', { ...v, montant: versNombre(v['montant']) }),
-      apres: { page: 'tresorerie/journal' },
-    }),
-  ];
-}
+export const VirementSaisie = pageAction({
+  titre: 'Virement entre caisses',
+  precedent: { page: 'tresorerie/journal' },
+  texte:
+    'Passage d’une caisse à une autre de la même commune (versement des espèces à la banque...). Ce n’est ni une recette ni une dépense.',
+  champs: {
+    id_depart: { ...caisses(), libelle: 'De la caisse' },
+    id_arrivee: { ...caisses(), libelle: 'Vers la caisse', estVide: true },
+    montant: 'Montant (Ar)',
+    date_mouvement: { libelle: 'Date', saisie: 'date', defaut: aujourdhui },
+  },
+  libelle: 'Enregistrer le virement',
+  action: (v) => apj.executer('caisse.MouvementCaisse', 'virer', { ...v, montant: versNombre(v['montant']) }),
+  apres: { page: 'tresorerie/journal' },
+});
 
 // ===================== caisses =====================
 
@@ -324,7 +190,7 @@ export const CaisseFiche = pageFiche({
   titre: (c) => c.nom,
   classe: 'caisse.CaisseLib',
   retour: 'tresorerie/caisse-liste',
-  bandeau: (c) => el('div.alert', { class: c.solde < 0 ? 'alert-danger' : 'alert-info' }, 'Solde : ', el('b', ariary(c.solde))),
+  message: (c) => (c.solde < 0 ? danger : info)(`Solde : **${ariary(c.solde)}**`),
   champs: {
     nom: 'Caisse',
     nom_commune: 'Commune',

@@ -1,0 +1,20 @@
+@if (!modification()) {
+  <h1>Nouvelle personne</h1>
+  <div class="alert alert-info">
+    Une personne s'enregistre uniquement par un acte : <b>acte de naissance</b> (l'enfant est créé) ou
+    <b>arrivée dans la commune</b> (personne venue d'une commune hors registre).
+  </div>
+  <apj-boutons [boutons]="actes" />
+} @else if (personne(); as p) {
+  <h1>{{ identite.titre }}</h1>
+  <div class="alert alert-info">
+    Logement :
+    <b>{{ p.adresse_logement ? p.adresse_logement + ' - ' + p.nom_fokontany + ' (' + p.nom_commune + ')' : 'aucun' }}</b>
+    @if (p.date_deces) {
+      — décédé(e) le {{ p.date_deces }}
+    }
+    <br />
+    Le logement change par un acte de déménagement, le décès par un acte de décès.
+  </div>
+  <apj-formulaire [description]="identite" [id]="id()" />
+}

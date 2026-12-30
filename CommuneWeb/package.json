@@ -1,19 +1,28 @@
 {
   "name": "commune-web",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "type": "module",
-  "description": "Moteur d'affichage de la Gestion de commune : pages ecrites en TypeScript, compilees dans CommuneApp/wwwroot/app",
+  "description": "Affichage de la Gestion de commune : application Angular, compilee dans CommuneApp/wwwroot/app",
   "scripts": {
-    "build": "tsc -p tsconfig.json && node build.ts",
-    "verifier": "tsc -p tsconfig.json"
+    "build": "ng build",
+    "format": "prettier --write \"src/**/*.{ts,html}\""
   },
   "dependencies": {
-    "leaflet": "^1.9.4"
+    "@angular/common": "^22.0.0",
+    "@angular/compiler": "^22.0.0",
+    "@angular/core": "^22.0.0",
+    "@angular/forms": "^22.0.0",
+    "@angular/platform-browser": "^22.0.0",
+    "@angular/router": "^22.0.0",
+    "leaflet": "^1.9.4",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.8.0"
   },
   "devDependencies": {
+    "@angular/build": "^22.0.0",
+    "@angular/cli": "^22.0.0",
+    "@angular/compiler-cli": "^22.0.0",
     "@types/leaflet": "1.9",
-    "esbuild": "^0.28.2",
     "prettier": "^3.8.1",
     "typescript": "~6.0.2"
   }

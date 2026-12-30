@@ -1,0 +1,4 @@
+<table [apj-tableau]="articles" [lignes]="lignes() ?? []" condense></table>
+@if (avecService()) {
+  <p class="help-block">Un service n’a pas d’effet sur le stock : le bon atteste que le travail est fait.</p>
+}

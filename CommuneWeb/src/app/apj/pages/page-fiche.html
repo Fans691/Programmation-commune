@@ -1,0 +1,47 @@
+@if (fiche(); as f) {
+  @let objet = f.fiche.objet;
+  <h1 apj-titre [retour]="f.retour">{{ f.titre }}</h1>
+  <apj-boite [centree]="!f.onglets">
+    <apj-messages [messages]="f.message" />
+    <apj-details
+      [fiche]="f.fiche"
+      [libelles]="f.champs ?? f.libelles"
+      [ordre]="f.ordre"
+      [seulement]="!!f.champs"
+      [masques]="f.masques"
+      [liens]="f.liens"
+    />
+    @if (f.voir) {
+      <p>
+        @for (v of f.voir; track v.libelle) {
+          @if (!$first) {
+            ·
+          }
+          <a [routerLink]="v.page" [queryParams]="v.params">{{ v.libelle }}</a>
+        }
+      </p>
+    }
+    <apj-messages [messages]="f.resume" />
+    @if (!f.voir && !f.resume) {
+      <br />
+    }
+    <apj-pied [boutons]="f.pied" [objet]="objet" />
+    @for (l of f.listes; track l.titre) {
+      @if ($first) {
+        <br />
+      }
+      <h4>{{ l.titre }}</h4>
+      @if (l.texte) {
+        <p>{{ l.texte }}</p>
+      }
+      @if (l.boutons) {
+        <apj-boutons [boutons]="l.boutons" [objet]="objet" />
+        <br />
+      }
+      <table [apj-tableau]="l" [lignes]="l.lignes" [vide]="l.vide"></table>
+    }
+  </apj-boite>
+  @if (f.onglets) {
+    <apj-onglets [onglets]="f.onglets" [id]="f.id" />
+  }
+}

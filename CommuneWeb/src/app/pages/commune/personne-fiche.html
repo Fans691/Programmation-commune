@@ -1,0 +1,22 @@
+@if (fiche(); as f) {
+  <h1 apj-titre retour="commune/personne-liste">Fiche d'une personne</h1>
+  <apj-boite>
+    <div class="alert alert-info">
+      @if (f.decede) {
+        Décédé(e) le {{ f.objet.date_deces }}
+      } @else {
+        <b>{{ f.statut }}</b> —
+        @if (f.conjoint; as conjoint) {
+          Marié(e) avec
+          <a routerLink="/commune/personne-fiche" [queryParams]="{ id: conjoint.id }">{{ conjoint.nom }}</a>
+        } @else {
+          {{ situation(f.situation) }}
+        }
+      }
+      — {{ f.resume }}
+    </div>
+    <apj-details [fiche]="f" [libelles]="libelles" [ordre]="ordre(f.decede)" seulement />
+    <apj-pied [boutons]="f.boutons" [objet]="f.objet" />
+  </apj-boite>
+  <apj-onglets [onglets]="onglets" [id]="f.objet.id" />
+}

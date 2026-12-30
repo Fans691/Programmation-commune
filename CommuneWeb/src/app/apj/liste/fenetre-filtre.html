@@ -1,0 +1,31 @@
+<apj-fenetre (fermer)="fermer.emit()">
+  <form id="pagerecherche" class="box cardsearch" (ngSubmit)="filtrer.emit(saisie())">
+    <div class="box-body">
+      <h3 class="h520pxSemibold m-0">Filtre</h3>
+      <div class="input-container">
+        @for (c of champs(); track c.cle) {
+          <div class="form-input" [class.w-25]="c.intervalle">
+            <label class="input-label" [for]="c.cle">{{ c.libelle }}</label>
+            @if (c.options) {
+              <select class="form-control" [id]="c.cle" [name]="c.cle" [(ngModel)]="saisie()[c.cle]">
+                @for (o of c.options; track o.valeur) {
+                  <option [value]="o.valeur">{{ o.libelle }}</option>
+                }
+              </select>
+            } @else if (types()[c.nom] === 'date') {
+              <input type="date" class="form-control" [id]="c.cle" [name]="c.cle" [(ngModel)]="saisie()[c.cle]" />
+            } @else {
+              <input type="text" class="form-control" [id]="c.cle" [name]="c.cle" [(ngModel)]="saisie()[c.cle]" />
+            }
+          </div>
+        }
+      </div>
+    </div>
+    <div class="box-footer borderless">
+      <input type="submit" class="btn btn-primary pull-right" style="min-width: 92px" value="Filtrer" />
+      <button type="button" class="btn btn-secondary pull-right" style="margin-right: 8px" (click)="saisie.set(vide())">
+        Réinitialiser
+      </button>
+    </div>
+  </form>
+</apj-fenetre>
